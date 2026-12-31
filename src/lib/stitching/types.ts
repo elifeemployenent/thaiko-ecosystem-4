@@ -370,6 +370,16 @@ export interface PanchayathStaffOption {
   panchayathId: string | null;
   role: "measurement_expert" | "tailor";
 }
+export interface ExpertMeasurementPoint {
+  id: string;
+  name: string;
+  nameMl: string;
+  bodyArea: string;
+  unit: "inch" | "cm";
+  required: boolean;
+  instructionEn: string;
+  instructionMl: string;
+}
 
 export interface ExpertBookingOptions {
   models: Array<{
@@ -377,6 +387,7 @@ export interface ExpertBookingOptions {
     code: string;
     name: string;
     publishedVersion: number;
+    measurementPoints: ExpertMeasurementPoint[];
   }>;
   measurements: Array<{
     id: string;
@@ -385,8 +396,11 @@ export interface ExpertBookingOptions {
     unit: string;
     status: string;
     measuredAt: string;
+    values: Record<string, unknown>;
+    notes: string | null;
   }>;
 }
+
 
 export const TAILOR_NEXT_STATUSES = [
   "cutting",
