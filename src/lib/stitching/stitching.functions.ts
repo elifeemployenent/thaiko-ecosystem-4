@@ -926,7 +926,7 @@ export const getStaffStitchingBookingDetail = createServerFn({ method: "GET" })
       return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
     }
 
-    const [historyRes, receiptRes] = await Promise.all([
+    const [historyRes, receiptRes, measurementRes] = await Promise.all([
       supabaseAdmin
         .from("stitching_booking_status_history")
         .select("id, from_status, to_status, note, created_at")
@@ -939,7 +939,76 @@ export const getStaffStitchingBookingDetail = createServerFn({ method: "GET" })
         )
         .eq("booking_id", data.bookingId)
         .maybeSingle(),
+      row.measurement_id
+        ? supabaseAdmin
+            .from("customer_measurements")
+            .select("id, model_id, model_version, unit, values, notes, status, measured_by, measured_at")
+            .eq("id", row.measurement_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
     ]);
+
+    const measRow = measurementRes.data;
+    const resolvedModelId = row.model_id ?? measRow?.model_id ?? null;
+
+    const profileIds = Array.from(
+      new Set(
+        [row.assigned_measurement_expert_id, measRow?.measured_by].filter(
+          (v): v is string => typeof v === "string" && v.length > 0,
+        ),
+      ),
+    );
+
+    const [modelRes, profilesRes] = await Promise.all([
+      resolvedModelId
+        ? supabaseAdmin
+            .from("garment_models")
+            .select("id, code, name, data")
+            .eq("id", resolvedModelId)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      profileIds.length > 0
+        ? supabaseAdmin.from("profiles").select("id, full_name").in("id", profileIds)
+        : Promise.resolve({ data: [] as Array<{ id: string; full_name: string | null }> }),
+    ]);
+
+    const nameById = new Map<string, string>();
+    for (const p of profilesRes.data ?? []) {
+      if (p.full_name) nameById.set(p.id, p.full_name);
+    }
+
+    const modelRow = modelRes.data;
+    const pointById = new Map(
+      readExpertMeasurementPoints(modelRow?.data).map((pt) => [pt.id, pt]),
+    );
+
+    let measurement: StitchingMeasurementDetailView | null = null;
+    if (measRow) {
+      const rawValues = isJsonRecord(measRow.values) ? measRow.values : {};
+      const values: StitchingMeasurementValueView[] = [];
+      for (const [key, val] of Object.entries(rawValues)) {
+        if (val == null || String(val).trim() === "") continue;
+        const point = pointById.get(key);
+        values.push({
+          id: key,
+          nameMl: point?.nameMl ?? key,
+          nameEn: point?.name ?? key,
+          value: String(val),
+          unit: point?.unit ?? measRow.unit,
+        });
+      }
+      measurement = {
+        id: measRow.id,
+        modelId: measRow.model_id ?? null,
+        modelVersion: measRow.model_version ?? null,
+        status: measRow.status,
+        unit: measRow.unit,
+        measuredAt: measRow.measured_at ?? null,
+        measuredByName: measRow.measured_by ? (nameById.get(measRow.measured_by) ?? null) : null,
+        notes: measRow.notes ?? null,
+        values,
+      };
+    }
 
     return {
       ok: true,
@@ -947,9 +1016,16 @@ export const getStaffStitchingBookingDetail = createServerFn({ method: "GET" })
         ...mapBookingRow(row as unknown as Record<string, unknown>),
         history: (historyRes.data ?? []).map(mapHistoryRow),
         fabricReceipt: receiptRes.data ? mapReceiptRow(receiptRes.data) : null,
+        modelName: modelRow?.name ?? null,
+        modelCode: modelRow?.code ?? null,
+        assignedExpertName: row.assigned_measurement_expert_id
+          ? (nameById.get(row.assigned_measurement_expert_id) ?? null)
+          : null,
+        measurement,
       },
     };
   });
+
 async function getCallerRoles(
   supabase: { from: (t: "user_roles") => unknown },
   userId: string,
