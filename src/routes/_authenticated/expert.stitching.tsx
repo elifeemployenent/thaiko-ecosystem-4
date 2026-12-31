@@ -590,21 +590,60 @@ function ExpertStitchingPage() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {/* Step 5 & 6: Published Models */}
-                  <div className="space-y-1.5">
+                                  {/* Step 5 & 6: Published Models */}
+                  <div className="space-y-2">
                     <Label>പ്രസിദ്ധീകരിച്ച മോഡൽ (Published Garment Model)</Label>
-                    <Select value={modelId} onValueChange={handleSelectModel}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="മോഡൽ തിരഞ്ഞെടുക്കുക (Select model)" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {options.models.map((m) => (
-                          <SelectItem key={m.id} value={m.id}>
-                            {m.name} ({m.code}) · v{m.publishedVersion}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    {options.models.length === 0 ? (
+                      <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
+                        പ്രസിദ്ധീകരിച്ച മോഡലുകൾ ലഭ്യമല്ല (No published models available).
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        {options.models.map((m) => {
+                          const isSelected = modelId === m.id;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => handleSelectModel(m.id)}
+                              className={`overflow-hidden rounded-xl border bg-card text-left transition-all ${
+                                isSelected
+                                  ? "border-primary ring-2 ring-primary/30"
+                                  : "border-border hover:border-primary/50"
+                              }`}
+                            >
+                              <div className="relative aspect-[3/4] w-full bg-muted">
+                                {m.imageUrl ? (
+                                  <img
+                                    src={m.imageUrl}
+                                    alt={m.name}
+                                    loading="lazy"
+                                    className="size-full object-cover"
+                                  />
+                                ) : (
+                                  <p className="flex size-full items-center justify-center p-2 text-center text-xs text-muted-foreground">
+                                    ചിത്രം ഇല്ല · No image
+                                  </p>
+                                )}
+                                {isSelected ? (
+                                  <span className="absolute right-2 top-2 inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                                    <CheckCircle2 className="size-4" />
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="space-y-0.5 p-2.5">
+                                <p className="line-clamp-2 text-sm font-medium text-foreground">
+                                  {m.name}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {m.code} · v{m.publishedVersion}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   {/* Step 8: Unit selector (Inch / CM) */}
