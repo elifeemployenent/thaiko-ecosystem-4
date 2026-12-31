@@ -1395,16 +1395,7 @@ export const acceptExpertBooking = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-    await supabaseAdmin.from("stitching_booking_status_history").insert({
-      booking_id: data.bookingId,
-      from_status: booking.status,
-      to_status: "measurement_in_progress",
-      changed_by_staff_id: context.userId,
-      note: "Measurement expert accepted the request",
-    });
 
-    return { ok: true };
-  });
 
 /** Load published models + customer measurements for completing a booking measurement */
 export const getExpertBookingOptions = createServerFn({ method: "GET" })
