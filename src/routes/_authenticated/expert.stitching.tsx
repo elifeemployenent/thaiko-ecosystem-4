@@ -645,6 +645,15 @@ function ExpertStitchingPage() {
             setActiveBooking(null);
           }
         }}
+              setCuttingBooking({
+        ...activeBooking,
+        modelId: selectedModel.id,
+        modelVersion: selectedModel.publishedVersion,
+        measurementId: res.measurementId ?? activeBooking.measurementId,
+        status: "measurement_completed",
+        cuttingVerifiedAt: null,
+      });
+
       >
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
