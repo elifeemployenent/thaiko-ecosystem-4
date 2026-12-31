@@ -270,77 +270,134 @@ function ExpertStitchingPage() {
           <Loader2 className="size-4 animate-spin" />
           ലോഡ് ചെയ്യുന്നു... (Loading...)
         </div>
-      ) : bookings.length === 0 ? (
-        <Card className="rounded-2xl">
-          <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            നിലവിൽ അളവെടുപ്പ് ചുമതലകൾ ഒന്നുമില്ല (No measurement tasks assigned yet).
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {bookings.map((b) => (
-            <Card key={b.id} className="rounded-2xl">
-              <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-5">
-                <div className="min-w-[240px] space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-foreground">{b.bookingNumber}</span>
-                    <Badge variant="secondary">{statusLabel(b.status)}</Badge>
-                    {b.panchayathName ? <Badge variant="outline">{b.panchayathName}</Badge> : null}
-                  </div>
-                  <p className="text-sm text-foreground">
-                    {b.customerName ?? "ഉപഭോക്താവ് (Customer)"}
-                    {b.customerPhone ? ` · ${b.customerPhone}` : ""}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {methodLabel(b.collectionMethod)} · മോഡൽ:{" "}
-                    {b.modelId ?? "സ്ഥിരീകരിച്ചിട്ടില്ല (Pending)"}
-                  </p>
-                  {b.assignedTailorName ? (
-                    <p className="text-xs text-muted-foreground">
-                      ടെയ്‌ലർ (Tailor): <span className="text-foreground">{b.assignedTailorName}</span>
-                    </p>
-                  ) : null}
-                </div>
+           ) : (
+        <div className="space-y-6">
+          {/* Available in your Panchayath (pending, not yet accepted) */}
+          <div className="space-y-3">
+            <h2 className="text-lg font-semibold text-foreground">
+              ലഭ്യമായ പുതിയ അഭ്യർത്ഥനകൾ (Available in Your Panchayath)
+            </h2>
+            {available.length === 0 ? (
+              <Card className="rounded-2xl">
+                <CardContent className="py-6 text-center text-sm text-muted-foreground">
+                  നിങ്ങളുടെ പഞ്ചായത്തിൽ പുതിയ അഭ്യർത്ഥനകൾ ഇല്ല (No pending requests in your panchayath).
+                </CardContent>
+              </Card>
+            ) : (
+              available.map((b) => (
+                <Card key={b.id} className="rounded-2xl border-dashed">
+                  <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-5">
+                    <div className="min-w-[240px] space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-foreground">{b.bookingNumber}</span>
+                        <Badge variant="secondary">{statusLabel(b.status)}</Badge>
+                        {b.panchayathName ? <Badge variant="outline">{b.panchayathName}</Badge> : null}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {methodLabel(b.collectionMethod)} · അളവ്: {b.quantity}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        സ്വീകരിച്ചതിന് ശേഷം മാത്രമേ ഉപഭോക്താവിന്റെ വിവരങ്ങൾ കാണാനാകൂ (Customer details shown after accepting).
+                      </p>
+                    </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {b.status === "expert_assigned" ? (
                     <Button
                       size="sm"
                       disabled={busyId === b.id}
                       onClick={() => void handleAccept(b.id)}
                     >
-                      <CheckCircle2 className="mr-2 size-4" />
+                      {busyId === b.id ? (
+                        <Loader2 className="mr-2 size-4 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="mr-2 size-4" />
+                      )}
                       സ്വീകരിക്കുക (Accept)
                     </Button>
-                  ) : null}
+                  </CardContent>
+                </Card>
+              ))
+            )}
+          </div>
 
-                  {b.status === "measurement_in_progress" ? (
-                    <Button size="sm" onClick={() => void openMeasurementDialog(b)}>
-                      <Ruler className="mr-2 size-4" />
-                      അളവ് പൂർത്തിയാക്കുക (Complete Measurement)
-                    </Button>
-                  ) : null}
+          {/* Your assigned / accepted bookings */}
+          <div className="space-y-3">
+            <h2 className="text-lg font-semibold text-foreground">
+              എന്റെ ചുമതലകൾ (My Assigned Tasks)
+            </h2>
+            {bookings.length === 0 ? (
+              <Card className="rounded-2xl">
+                <CardContent className="py-10 text-center text-sm text-muted-foreground">
+                  നിലവിൽ അളവെടുപ്പ് ചുമതലകൾ ഒന്നുമില്ല (No measurement tasks assigned yet).
+                </CardContent>
+              </Card>
+            ) : (
+              bookings.map((b) => (
+                <Card key={b.id} className="rounded-2xl">
+                  <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-5">
+                    <div className="min-w-[240px] space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-foreground">{b.bookingNumber}</span>
+                        <Badge variant="secondary">{statusLabel(b.status)}</Badge>
+                        {b.panchayathName ? <Badge variant="outline">{b.panchayathName}</Badge> : null}
+                      </div>
+                      <p className="text-sm text-foreground">
+                        {b.customerName ?? "ഉപഭോക്താവ് (Customer)"}
+                        {b.customerPhone ? ` · ${b.customerPhone}` : ""}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {methodLabel(b.collectionMethod)} · മോഡൽ:{" "}
+                        {b.modelId ?? "സ്ഥിരീകരിച്ചിട്ടില്ല (Pending)"}
+                      </p>
+                      {b.assignedTailorName ? (
+                        <p className="text-xs text-muted-foreground">
+                          ടെയ്‌ലർ (Tailor):{" "}
+                          <span className="text-foreground">{b.assignedTailorName}</span>
+                        </p>
+                      ) : null}
+                    </div>
 
-                  {(b.status === "measurement_completed" || b.status === "tailor_assigned") ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void openTailorDialog(b)}
-                    >
-                      <Scissors className="mr-2 size-4" />
-                      ടെയ്‌ലറെ നിയോഗിക്കുക (Assign Tailor)
-                    </Button>
-                  ) : null}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {b.status === "expert_assigned" ? (
+                        <Button
+                          size="sm"
+                          disabled={busyId === b.id}
+                          onClick={() => void handleAccept(b.id)}
+                        >
+                          <CheckCircle2 className="mr-2 size-4" />
+                          സ്വീകരിക്കുക (Accept)
+                        </Button>
+                      ) : null}
 
-                  <Button asChild size="sm" variant="ghost">
-                    <Link to="/measurements">അളവുകൾ (Measurements)</Link>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                      {b.status === "measurement_in_progress" ? (
+                        <Button size="sm" onClick={() => void openMeasurementDialog(b)}>
+                          <Ruler className="mr-2 size-4" />
+                          അളവ് പൂർത്തിയാക്കുക (Complete Measurement)
+                        </Button>
+                      ) : null}
+
+                      {b.status === "measurement_completed" || b.status === "tailor_assigned" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void openTailorDialog(b)}
+                        >
+                          <Scissors className="mr-2 size-4" />
+                          ടെയ്‌ലറെ നിയോഗിക്കുക (Assign Tailor)
+                        </Button>
+                      ) : null}
+
+                      <Button asChild size="sm" variant="ghost">
+                        <Link to="/measurements">അളവുകൾ (Measurements)</Link>
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            )}
+          </div>
         </div>
       )}
+
 
       {/* Complete Measurement Dialog */}
       <Dialog open={Boolean(activeBooking)} onOpenChange={(o) => !o && setActiveBooking(null)}>
