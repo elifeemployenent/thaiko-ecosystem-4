@@ -1343,6 +1343,78 @@ function ExpertStitchingPage() {
           </div>
         </DialogContent>
       </Dialog>
+            {/* Smart Cutting Preview & Verify Drawing Dialog */}
+      <BookingCuttingDialog
+        bookingId={cuttingBooking?.id ?? null}
+        bookingNumber={cuttingBooking?.bookingNumber}
+        open={Boolean(cuttingBooking)}
+        onOpenChange={(o) => {
+          if (!o) setCuttingBooking(null);
+        }}
+        canVerify={true}
+        onVerified={async () => {
+          await loadBookings();
+        }}
+      />
+
+      {/* Revoke Accepted Work Dialog */}
+      <Dialog
+        open={Boolean(revokeBooking)}
+        onOpenChange={(o) => {
+          if (!o) {
+            setRevokeBooking(null);
+            setRevokeReason("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              വർക്ക് പിൻവലിക്കുക ({revokeBooking?.bookingNumber})
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              ഈ വർക്ക് പിൻവലിച്ചാൽ അത് പഞ്ചായത്തിലെ ലഭ്യമായ ലിസ്റ്റിലേക്ക് തിരികെ പോകും (Revoking returns this request to the available list for your panchayath).
+            </p>
+
+            <div className="space-y-2">
+              <Label htmlFor="expert-revoke-reason">
+                കാരണം (Reason) *
+              </Label>
+              <Textarea
+                id="expert-revoke-reason"
+                value={revokeReason}
+                onChange={(e) => setRevokeReason(e.target.value)}
+                placeholder="പിൻവലിക്കാനുള്ള കാരണം എഴുതുക (കുറഞ്ഞത് 5 അക്ഷരങ്ങൾ)..."
+                rows={3}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setRevokeBooking(null);
+                  setRevokeReason("");
+                }}
+              >
+                റദ്ദാക്കുക (Cancel)
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={revoking || revokeReason.trim().length < 5}
+                onClick={() => void handleRevoke()}
+              >
+                {revoking ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                പിൻവലിക്കുക (Confirm Revoke)
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }
