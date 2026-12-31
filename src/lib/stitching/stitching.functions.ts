@@ -1450,23 +1450,7 @@ function readExpertMeasurementPoints(raw: unknown): ExpertMeasurementPoint[] {
   return points;
 }
 
-/** Load published models (with measurement points) + customer measurements */
-export const getExpertBookingOptions = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ customerId: z.string().uuid() }).parse(input))
-  .handler(
-    async ({
-      context,
-      data,
-    }): Promise<{ ok: boolean; options: ExpertBookingOptions; error?: string }> => {
-      const roles = await getCallerRoles(context.supabase, context.userId);
-      if (!canManageStitching(roles) && !roles.includes("measurement_expert")) {
-        return {
-          ok: false,
-          options: { models: [], measurements: [] },
-          error: "അനുമതിയില്ല (Forbidden)",
-        };
-      }
+
 
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const [modelsRes, measRes] = await Promise.all([
