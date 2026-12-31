@@ -421,14 +421,29 @@ export const acceptExpertBookingSchema = z.object({
   bookingId: z.string().uuid(),
 });
 
-export const completeExpertMeasurementSchema = z.object({
+const completeExpertMeasurementBaseSchema = z.object({
   bookingId: z.string().uuid(),
   modelId: z.string().trim().min(1, "മോഡൽ തിരഞ്ഞെടുക്കുക (Select a model)"),
   modelVersion: z.number().int().min(1),
-  measurementId: z.string().uuid("സാധുവായ അളവ് തിരഞ്ഞെടുക്കുക (Select a measurement)"),
   stitchingPrice: z.number().finite().min(0, "തുക 0-നേക്കാൾ കുറയരുത് (Price cannot be negative)"),
   note: z.string().trim().max(300).optional(),
 });
+
+export const completeExpertMeasurementSchema = z.discriminatedUnion("mode", [
+  completeExpertMeasurementBaseSchema.extend({
+    mode: z.literal("existing"),
+    measurementId: z.string().uuid("സാധുവായ അളവ് തിരഞ്ഞെടുക്കുക (Select a measurement)"),
+  }),
+  completeExpertMeasurementBaseSchema.extend({
+    mode: z.literal("new"),
+    unit: z.enum(["inch", "cm"]),
+    values: z.record(z.string(), z.string().trim().max(60)),
+    notes: z.string().trim().max(1000).optional(),
+  }),
+]);
+
+export type CompleteExpertMeasurementInput = z.infer<typeof completeExpertMeasurementSchema>;
+
 
 export const assignTailorSchema = z.object({
   bookingId: z.string().uuid(),
