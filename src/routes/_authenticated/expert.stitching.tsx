@@ -208,6 +208,8 @@ function ExpertStitchingPage() {
         toast.error(res.error ?? "വിവരങ്ങൾ ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല");
         return;
       }
+            setModels(res.models ?? []);
+
       setBookings(res.bookings);
       setAvailable(res.available ?? []);
     } finally {
