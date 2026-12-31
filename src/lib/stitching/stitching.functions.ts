@@ -31,7 +31,7 @@ import {
   assignTailorSchema,
   completeExpertMeasurementSchema,
   updateTailorJobStatusSchema,
-  type ExpertBookingOptions,
+
   type PanchayathStaffOption,
   type ExpertBookingOptions,
   type ExpertMeasurementPoint,
