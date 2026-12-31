@@ -191,6 +191,11 @@ export interface StitchingBookingView {
   modelId: string | null;
   modelVersion: number | null;
   measurementId: string | null;
+    modelId: string | null;
+  modelName?: string | null;
+  modelCode?: string | null;
+  modelVersion: number | null;
+
   quantity: number;
   fabricDetails: string | null;
   requirements: string | null;
