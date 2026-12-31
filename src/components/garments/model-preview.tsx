@@ -157,12 +157,18 @@ export function ModelPreview({ model }: { model: GarmentModel }) {
         </div>
       </TabsContent>
 
-           <TabsContent value="expert" className="mt-4 space-y-3">
-        <p className="text-sm text-muted-foreground">
-          {model.measurements.length} അളവുകൾ, ഈ ക്രമത്തിൽ എടുക്കുക · {model.measurements.length}{" "}
-          measurement points, taken in this order.
-        </p>
-        <MeasurementChecklist points={model.measurements} />
+              <TabsContent value="expert" className="mt-4 space-y-3">
+        {(() => {
+          const requiredCount = shown.measurements.filter((p) => p.required).length;
+          const optionalCount = shown.measurements.length - requiredCount;
+          return (
+            <p className="text-sm text-muted-foreground">
+              {requiredCount} നിർബന്ധം (Required), {optionalCount} ഐച്ഛികം (Optional) — ഈ ക്രമത്തിൽ
+              എടുക്കുക.
+            </p>
+          );
+        })()}
+        <MeasurementChecklist points={shown.measurements} />
       </TabsContent>
 
 
