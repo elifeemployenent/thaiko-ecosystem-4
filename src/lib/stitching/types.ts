@@ -303,10 +303,35 @@ export interface FabricReceiptView {
   receivedAt: string;
 }
 
+export interface StitchingMeasurementValueView {
+  id: string;
+  nameMl: string;
+  nameEn: string;
+  value: string;
+  unit: string;
+}
+
+export interface StitchingMeasurementDetailView {
+  id: string;
+  modelId: string | null;
+  modelVersion: number | null;
+  status: string;
+  unit: string;
+  measuredAt: string | null;
+  measuredByName: string | null;
+  notes: string | null;
+  values: StitchingMeasurementValueView[];
+}
+
 export interface StitchingBookingDetailView extends StitchingBookingView {
   history: StitchingStatusHistoryView[];
   fabricReceipt: FabricReceiptView | null;
+  modelName?: string | null;
+  modelCode?: string | null;
+  assignedExpertName?: string | null;
+  measurement?: StitchingMeasurementDetailView | null;
 }
+
 
 export const STITCHING_STATUS_LABELS: Record<StitchingStatus, { ml: string; en: string }> = {
   pending: { ml: "പരിഗണനയിൽ", en: "Pending" },
