@@ -6,17 +6,18 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
-  ChevronRight, 
+  ChevronRight,
   ChevronUp,
   Eye,
   Loader2,
   Pencil,
   PlayCircle,
   RefreshCw,
+  RotateCcw,
   Ruler,
   Scissors,
-  RotateCcw,
 } from "lucide-react";
+
 
 import { toast } from "sonner";
 
