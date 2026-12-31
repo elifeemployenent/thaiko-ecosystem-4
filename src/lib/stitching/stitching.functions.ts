@@ -48,7 +48,7 @@ import {
 
 
 const BOOKING_SELECT =
-  "id, booking_number, booking_type, customer_id, panchayath_id, model_id, model_version, measurement_id, quantity, fabric_details, requirements, collection_method, collection_point_snapshot, pickup_address_snapshot, customer_notes, status, stitching_price, collection_charge, additional_charges, total_amount, pricing_snapshot, assigned_measurement_expert_id, measurement_expert_accepted_at, assigned_tailor_id, tailor_assigned_by, tailor_assigned_at, created_at, updated_at";
+  "id, booking_number, booking_type, customer_id, panchayath_id, model_id, model_version, measurement_id, quantity, fabric_details, requirements, collection_method, collection_point_snapshot, pickup_address_snapshot, customer_notes, status, stitching_price, collection_charge, additional_charges, total_amount, pricing_snapshot, assigned_measurement_expert_id, measurement_expert_accepted_at, assigned_tailor_id, tailor_assigned_by, tailor_assigned_at, cutting_verified_at, cutting_verified_by, cutting_verified_note, cutting_diagram_config, created_at, updated_at";
 
 async function resolveCustomerId(): Promise<string | null> {
   const { getCustomerSessionToken, sha256 } = await import("@/lib/customer-auth.server");
