@@ -1402,6 +1402,15 @@ function isJsonRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function readExpertModelImage(raw: unknown): string | null {
+  if (!isJsonRecord(raw)) return null;
+  const images = raw["images"];
+  if (!isJsonRecord(images)) return null;
+  const main = images["main"];
+  return typeof main === "string" && main.trim().length > 0 ? main.trim() : null;
+}
+
+
 function readExpertMeasurementPoints(raw: unknown): ExpertMeasurementPoint[] {
   if (!isJsonRecord(raw) || !Array.isArray(raw["measurements"])) return [];
   const points: ExpertMeasurementPoint[] = [];
