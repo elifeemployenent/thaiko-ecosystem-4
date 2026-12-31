@@ -271,10 +271,18 @@ function ExpertStitchingPage() {
       toast.error("മോഡൽ തിരഞ്ഞെടുക്കുക (Select a model)");
       return;
     }
-    for (const pt of selectedModel.measurementPoints) {
-      if (pt.required && !(measurementValues[pt.id] ?? "").trim()) {
+        for (const pt of requiredPoints) {
+      if (!(measurementValues[pt.id] ?? "").trim()) {
         toast.error(`ആവശ്യമായ അളവ് നൽകുക: ${pt.nameMl} (${pt.name})`);
         return;
+      }
+    }
+
+    const filledValues: Record<string, string> = {};
+    for (const [key, val] of Object.entries(measurementValues)) {
+      const trimmed = val.trim();
+      if (trimmed) {
+        filledValues[key] = trimmed;
       }
     }
 
@@ -287,11 +295,12 @@ function ExpertStitchingPage() {
           modelId: selectedModel.id,
           modelVersion: selectedModel.publishedVersion,
           unit,
-          values: measurementValues,
+          values: filledValues,
           notes: measurementNotes.trim() || undefined,
           stitchingPrice: priceNum,
         },
       });
+
       if (!res.ok) {
         toast.error(res.error ?? "സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല");
         return;
