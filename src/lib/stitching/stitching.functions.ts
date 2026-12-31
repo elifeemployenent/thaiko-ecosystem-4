@@ -117,6 +117,10 @@ function mapBookingRow(row: Record<string, unknown>): StitchingBookingView {
     assignedTailorId: row["assigned_tailor_id"] ? String(row["assigned_tailor_id"]) : null,
     tailorAssignedBy: row["tailor_assigned_by"] ? String(row["tailor_assigned_by"]) : null,
     tailorAssignedAt: row["tailor_assigned_at"] ? String(row["tailor_assigned_at"]) : null,
+    cuttingVerifiedAt: row["cutting_verified_at"] ? String(row["cutting_verified_at"]) : null,
+    cuttingVerifiedBy: row["cutting_verified_by"] ? String(row["cutting_verified_by"]) : null,
+    cuttingVerifiedNote: row["cutting_verified_note"] ? String(row["cutting_verified_note"]) : null,
+    cuttingDiagramConfig: (row["cutting_diagram_config"] as StitchingJsonObject | null) ?? null,
 
     
   };
