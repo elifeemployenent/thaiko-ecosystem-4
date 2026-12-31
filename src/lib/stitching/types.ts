@@ -387,8 +387,10 @@ export interface ExpertBookingOptions {
     code: string;
     name: string;
     publishedVersion: number;
+    imageUrl: string | null;
     measurementPoints: ExpertMeasurementPoint[];
   }>;
+
   measurements: Array<{
     id: string;
     modelId: string;
