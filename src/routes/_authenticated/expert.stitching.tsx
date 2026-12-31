@@ -236,6 +236,31 @@ function ExpertStitchingPage() {
     }
   }
 
+    async function handleRevoke() {
+    if (!revokeBooking) return;
+    if (revokeReason.trim().length < 5) {
+      toast.error("കാരണം കുറഞ്ഞത് 5 അക്ഷരങ്ങളായിരിക്കണം (Enter a reason of at least 5 characters)");
+      return;
+    }
+    setRevoking(true);
+    try {
+      const res = await revokeFn({
+        data: { bookingId: revokeBooking.id, reason: revokeReason.trim() },
+      });
+      if (!res.ok) {
+        toast.error(res.error ?? "പിൻവലിക്കാൻ കഴിഞ്ഞില്ല");
+        return;
+      }
+      toast.success("വർക്ക് പിൻവലിച്ചു (Work revoked)");
+      setRevokeBooking(null);
+      setRevokeReason("");
+      await loadBookings();
+    } finally {
+      setRevoking(false);
+    }
+  }
+
+
   async function openMeasurementDialog(booking: StitchingBookingView) {
     if (!booking.customerId) {
       toast.error("കസ്റ്റമർ വിവരം ലഭ്യമല്ല (Missing customer)");
