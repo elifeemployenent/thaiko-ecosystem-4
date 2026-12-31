@@ -361,6 +361,17 @@ function ExpertStitchingPage() {
         toast.error("പഴയ അളവ് തിരഞ്ഞെടുക്കുക (Select an existing measurement)");
         return;
       }
+
+setCuttingBooking({
+        ...activeBooking,
+        modelId: selectedModel.id,
+        modelVersion: selectedModel.publishedVersion,
+        measurementId: res.measurementId ?? activeBooking.measurementId,
+        status: "measurement_completed",
+        cuttingVerifiedAt: null,
+      });
+
+      
       setSavingMeasurement(true);
       try {
         const res = await completeFn({
@@ -690,15 +701,7 @@ function ExpertStitchingPage() {
             setActiveBooking(null);
           }
         }}
-              setCuttingBooking({
-        ...activeBooking,
-        modelId: selectedModel.id,
-        modelVersion: selectedModel.publishedVersion,
-        measurementId: res.measurementId ?? activeBooking.measurementId,
-        status: "measurement_completed",
-        cuttingVerifiedAt: null,
-      });
-
+              
       >
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
