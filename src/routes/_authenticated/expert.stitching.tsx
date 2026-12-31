@@ -166,6 +166,13 @@ function ExpertStitchingPage() {
   const [tailors, setTailors] = useState<PanchayathStaffOption[]>([]);
   const [selectedTailorId, setSelectedTailorId] = useState("");
   const [savingTailor, setSavingTailor] = useState(false);
+  // Smart cutting / Verify drawing dialog
+  const [cuttingBooking, setCuttingBooking] = useState<StitchingBookingView | null>(null);
+
+  // Revoke dialog
+  const [revokeBooking, setRevokeBooking] = useState<StitchingBookingView | null>(null);
+  const [revokeReason, setRevokeReason] = useState("");
+  const [revoking, setRevoking] = useState(false);
 
   const selectedModel = options.models.find((m) => m.id === modelId) ?? null;
   const selectedExistingMeasurement =
