@@ -420,9 +420,10 @@ function ExpertStitchingPage() {
         toast.error(res.error ?? "സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല");
         return;
       }
-      toast.success("പുതിയ അളവ് സേവ് ചെയ്ത് ബുക്കിംഗ് പൂർത്തിയാക്കി (Saved & Completed)");
+           toast.success("പുതിയ അളവ് സേവ് ചെയ്ത് ബുക്കിംഗ് പൂർത്തിയാക്കി (Saved & Completed)");
       setActiveBooking(null);
       await loadBookings();
+
     } finally {
       setSavingMeasurement(false);
     }
