@@ -355,14 +355,6 @@ function ExpertStitchingPage() {
         return;
       }
 
-setCuttingBooking({
-        ...activeBooking,
-        modelId: selectedModel.id,
-        modelVersion: selectedModel.publishedVersion,
-        measurementId: res.measurementId ?? activeBooking.measurementId,
-        status: "measurement_completed",
-        cuttingVerifiedAt: null,
-      });
 
       
       setSavingMeasurement(true);
