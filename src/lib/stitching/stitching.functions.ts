@@ -32,7 +32,7 @@ import {
   completeExpertMeasurementSchema,
   updateTailorJobStatusSchema,
 
- 
+ ExpertModelImages,
   type ExpertBookingOptions,
   type ExpertMeasurementPoint,
   type PanchayathStaffOption,
