@@ -665,7 +665,7 @@ function ExpertStitchingPage() {
                           <RotateCcw className="mr-2 size-4" />
                           പിൻവലിക്കുക (Revoke)
                         </Button>
-                      ) : null}
+                     
 
                       ) : null}
 
