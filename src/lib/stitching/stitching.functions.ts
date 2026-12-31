@@ -1402,14 +1402,27 @@ function isJsonRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function readExpertModelImage(raw: unknown): string | null {
-  if (!isJsonRecord(raw)) return null;
-  const images = raw["images"];
-  if (!isJsonRecord(images)) return null;
-  const main = images["main"];
-  return typeof main === "string" && main.trim().length > 0 ? main.trim() : null;
+function readImageString(images: Record<string, unknown>, key: string): string {
+  const value = images[key];
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : "";
 }
 
+function readExpertModelImages(raw: unknown): ExpertModelImages {
+  if (!isJsonRecord(raw)) return { main: "", front: "", back: "", side: "" };
+  const images = raw["images"];
+  if (!isJsonRecord(images)) return { main: "", front: "", back: "", side: "" };
+  return {
+    main: readImageString(images, "main"),
+    front: readImageString(images, "front"),
+    back: readImageString(images, "back"),
+    side: readImageString(images, "side"),
+  };
+}
+
+function readExpertModelImage(raw: unknown): string | null {
+  const images = readExpertModelImages(raw);
+  return images.main || images.front || images.back || images.side || null;
+}
 
 function readExpertMeasurementPoints(raw: unknown): ExpertMeasurementPoint[] {
   if (!isJsonRecord(raw) || !Array.isArray(raw["measurements"])) return [];
@@ -1435,6 +1448,9 @@ function readExpertMeasurementPoints(raw: unknown): ExpertMeasurementPoint[] {
       required: item["required"],
       instructionEn: typeof item["instructionEn"] === "string" ? item["instructionEn"] : "",
       instructionMl: typeof item["instructionMl"] === "string" ? item["instructionMl"] : "",
+      referenceImage:
+        typeof item["referenceImage"] === "string" ? item["referenceImage"].trim() : "",
+      videoUrl: typeof item["videoUrl"] === "string" ? item["videoUrl"].trim() : "",
     });
   }
   return points;
