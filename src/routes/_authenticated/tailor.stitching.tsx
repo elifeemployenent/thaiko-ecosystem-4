@@ -308,7 +308,7 @@ function TailorStitchingPage() {
               ഈ ജോലി പിൻവലിച്ചാൽ എക്സ്പെർട്ടിന് മറ്റൊരു ടെയ്‌ലറെ നിയോഗിക്കാനാകും.
               (Revoking returns this booking so the expert can assign another tailor.)
             </p>
-            <div className="space-y-1.5">
+                       <div className="space-y-1.5">
               <Label htmlFor="tailor-revoke-reason">
                 കാരണം (Reason) <span className="text-destructive">*</span>
               </Label>
@@ -319,16 +319,28 @@ function TailorStitchingPage() {
                 onChange={(e) => setRevokeReason(e.target.value)}
                 placeholder="പിൻവലിക്കാനുള്ള കാരണം വ്യക്തമാക്കുക (Explain why you are revoking)"
               />
+              <p
+                className={
+                  revokeReason.trim().length < 5
+                    ? "text-xs text-destructive"
+                    : "text-xs text-muted-foreground"
+                }
+              >
+                {revokeReason.trim().length < 5
+                  ? `കുറഞ്ഞത് 5 അക്ഷരങ്ങൾ നൽകുക (${revokeReason.trim().length}/5) — Enter at least 5 characters.`
+                  : `${revokeReason.trim().length}/500 അക്ഷരങ്ങൾ (Ready to revoke)`}
+              </p>
             </div>
             <Button
               variant="destructive"
               className="w-full"
-              disabled={revoking || revokeReason.trim().length < 5}
+              disabled={revoking}
               onClick={() => void handleRevoke()}
             >
               {revoking ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
               പിൻവലിക്കുക (Confirm Revoke)
             </Button>
+
           </div>
         </DialogContent>
       </Dialog>
