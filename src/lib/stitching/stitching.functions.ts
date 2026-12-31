@@ -1301,6 +1301,7 @@ export const assignMeasurementExpert = createServerFn({ method: "POST" })
 
 /** List bookings for the Measurement Expert dashboard (strictly scoped by panchayath for experts) */
 /** List bookings for the Measurement Expert dashboard (strictly scoped by panchayath for experts) */
+/** List bookings for the Measurement Expert dashboard (strictly scoped by panchayath for experts) */
 export const listExpertBookings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(
@@ -1310,13 +1311,20 @@ export const listExpertBookings = createServerFn({ method: "GET" })
       ok: boolean;
       bookings: StitchingBookingView[];
       available: StitchingBookingView[];
+      models: ExpertModelSummary[];
       error?: string;
     }> => {
       const roles = await getCallerRoles(context.supabase, context.userId);
       const isAdmin = canManageStitching(roles);
       const isExpert = roles.includes("measurement_expert");
       if (!isAdmin && !isExpert) {
-        return { ok: false, bookings: [], available: [], error: "അനുമതിയില്ല (Forbidden)" };
+        return {
+          ok: false,
+          bookings: [],
+          available: [],
+          models: [],
+          error: "അനുമതിയില്ല (Forbidden)",
+        };
       }
 
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -1340,6 +1348,7 @@ export const listExpertBookings = createServerFn({ method: "GET" })
           ok: false,
           bookings: [],
           available: [],
+          models: [],
           error: "വിവരങ്ങൾ ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല (Failed to load)",
         };
       }
@@ -1387,7 +1396,22 @@ export const listExpertBookings = createServerFn({ method: "GET" })
         }
       }
 
-      return { ok: true, bookings: enriched, available };
+      // 3) Published garment models for the dashboard overview
+      const { data: modelRows } = await supabaseAdmin
+        .from("garment_models")
+        .select("id, code, name, category, published_version")
+        .eq("status", "published")
+        .order("name", { ascending: true });
+
+      const models: ExpertModelSummary[] = (modelRows ?? []).map((m) => ({
+        id: m.id,
+        code: m.code,
+        name: m.name,
+        category: m.category,
+        publishedVersion: m.published_version,
+      }));
+
+      return { ok: true, bookings: enriched, available, models };
     },
   );
 
