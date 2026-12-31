@@ -420,9 +420,19 @@ function ExpertStitchingPage() {
         toast.error(res.error ?? "സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല");
         return;
       }
-           toast.success("പുതിയ അളവ് സേവ് ചെയ്ത് ബുക്കിംഗ് പൂർത്തിയാക്കി (Saved & Completed)");
+              toast.success("പുതിയ അളവ് സേവ് ചെയ്ത് ബുക്കിംഗ് പൂർത്തിയാക്കി (Saved & Completed)");
+      const savedBooking: StitchingBookingView = {
+        ...activeBooking,
+        modelId: selectedModel.id,
+        modelVersion: selectedModel.publishedVersion,
+        measurementId: res.measurementId ?? activeBooking.measurementId,
+        status: "measurement_completed",
+        cuttingVerifiedAt: null,
+      };
       setActiveBooking(null);
       await loadBookings();
+      setCuttingBooking(savedBooking);
+
 
     } finally {
       setSavingMeasurement(false);
