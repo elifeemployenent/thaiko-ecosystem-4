@@ -1398,25 +1398,6 @@ export const acceptExpertBooking = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-
-
-/** Load published models + customer measurements for completing a booking measurement */
-export const getExpertBookingOptions = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ customerId: z.string().uuid() }).parse(input))
-  .handler(
-    async ({
-      context,
-      data,
-    }): Promise<{ ok: boolean; options: ExpertBookingOptions; error?: string }> => {
-      const roles = await getCallerRoles(context.supabase, context.userId);
-      if (!canManageStitching(roles) && !roles.includes("measurement_expert")) {
-        return {
-          ok: false,
-          options: { models: [], measurements: [] },
-          error: "അനുമതിയില്ല (Forbidden)",
-        };
-      }
 function isJsonRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -1449,6 +1430,25 @@ function readExpertMeasurementPoints(raw: unknown): ExpertMeasurementPoint[] {
   }
   return points;
 }
+
+
+/** Load published models + customer measurements for completing a booking measurement */
+export const getExpertBookingOptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ customerId: z.string().uuid() }).parse(input))
+  .handler(
+    async ({
+      context,
+      data,
+    }): Promise<{ ok: boolean; options: ExpertBookingOptions; error?: string }> => {
+      const roles = await getCallerRoles(context.supabase, context.userId);
+      if (!canManageStitching(roles) && !roles.includes("measurement_expert")) {
+        return {
+          ok: false,
+          options: { models: [], measurements: [] },
+          error: "അനുമതിയില്ല (Forbidden)",
+        };
+      }
 
 
 
