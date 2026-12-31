@@ -1070,8 +1070,11 @@ async function enrichBookings(
         .filter((v): v is string => Boolean(v)),
     ),
   );
+  const modelIds = Array.from(
+    new Set(mapped.map((b) => b.modelId).filter((v): v is string => Boolean(v))),
+  );
 
-  const [panchayathRes, customerRes, staffRes] = await Promise.all([
+  const [panchayathRes, customerRes, staffRes, modelRes] = await Promise.all([
     panchayathIds.length > 0
       ? supabaseAdmin.from("panchayaths").select("id, name").in("id", panchayathIds)
       : Promise.resolve({ data: [] as Array<{ id: string; name: string }> }),
@@ -1081,6 +1084,9 @@ async function enrichBookings(
     staffIds.length > 0
       ? supabaseAdmin.from("profiles").select("id, full_name").in("id", staffIds)
       : Promise.resolve({ data: [] as Array<{ id: string; full_name: string }> }),
+    modelIds.length > 0
+      ? supabaseAdmin.from("garment_models").select("id, name, code").in("id", modelIds)
+      : Promise.resolve({ data: [] as Array<{ id: string; name: string; code: string }> }),
   ]);
 
   const panchayathMap = new Map((panchayathRes.data ?? []).map((p) => [p.id, p.name]));
@@ -1088,14 +1094,20 @@ async function enrichBookings(
     (customerRes.data ?? []).map((c) => [c.id, { name: c.full_name, phone: c.phone }]),
   );
   const staffMap = new Map((staffRes.data ?? []).map((s) => [s.id, s.full_name]));
+  const modelMap = new Map(
+    (modelRes.data ?? []).map((m) => [m.id, { name: m.name, code: m.code }]),
+  );
 
   return mapped.map((b) => {
     const cust = b.customerId ? customerMap.get(b.customerId) : undefined;
+    const model = b.modelId ? modelMap.get(b.modelId) : undefined;
     return {
       ...b,
       panchayathName: b.panchayathId ? (panchayathMap.get(b.panchayathId) ?? null) : null,
       customerName: cust?.name ?? null,
       customerPhone: cust?.phone ?? null,
+      modelName: model?.name ?? null,
+      modelCode: model?.code ?? null,
       assignedMeasurementExpertName: b.assignedMeasurementExpertId
         ? (staffMap.get(b.assignedMeasurementExpertId) ?? null)
         : null,
