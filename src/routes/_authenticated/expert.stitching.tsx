@@ -51,14 +51,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { canViewExpertDashboard } from "@/lib/roles";
-import {
-  acceptExpertBooking,
-  assignTailor,
-  completeExpertMeasurement,
-  getExpertBookingOptions,
-  listExpertBookings,
-  listPanchayathStaff,
-} from "@/lib/stitching/stitching.functions";
+
 import {
   COLLECTION_METHOD_LABELS,
   STITCHING_STATUS_LABELS,
