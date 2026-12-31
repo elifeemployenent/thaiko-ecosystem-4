@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Ruler,
   Scissors,
+  RotateCcw,
 } from "lucide-react";
 
 import { toast } from "sonner";
