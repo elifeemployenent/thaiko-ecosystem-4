@@ -493,3 +493,118 @@ export const updateTailorJobStatusSchema = z.object({
   status: z.enum(TAILOR_NEXT_STATUSES),
   note: z.string().trim().max(300).optional(),
 });
+export interface BookingCuttingLayoutConfig {
+  outputUnit: "inch" | "cm";
+  fabricMode: "open" | "folded";
+  materialWidth: number;
+  materialLength: number;
+  gap: number;
+  oneWayPrint: boolean;
+}
+
+export interface BookingCuttingData {
+  bookingId: string;
+  bookingNumber: string;
+  status: string;
+  modelId: string;
+  modelName: string;
+  modelCode: string;
+  modelVersion: number;
+  measurementId: string | null;
+  measurementUnit: "inch" | "cm";
+  measurementValues: Record<string, number>;
+  measurementDisplay: Array<{
+    key: string;
+    nameMl: string;
+    nameEn: string;
+    value: string;
+    unit: string;
+  }>;
+  measurementNotes: string | null;
+  cuttingVerifiedAt: string | null;
+  cuttingVerifiedBy: string | null;
+  cuttingVerifiedNote: string | null;
+  layoutConfig: BookingCuttingLayoutConfig | null;
+  settings: {
+    modelId: string;
+    fitType: string;
+    fabricType: string;
+    fabricStretch: string;
+    easeUnit: "inch" | "cm";
+    easeConfig: Record<string, number>;
+    frontBackDistribution: Record<string, number>;
+    shoulderAdjustment: number;
+    armholeAdjustment: number;
+    defaultSeamAllowance: number;
+    defaultHemAllowance: number;
+    liningConfig: {
+      required: boolean;
+      type: string;
+      fullLength: boolean;
+      notes: string;
+    };
+  };
+  pieces: Array<{
+    id: string;
+    modelId: string;
+    code: string;
+    nameEn: string;
+    nameMl: string;
+    pieceType: string;
+    cutQuantity: number;
+    fabricLayer: string;
+    foldRequirement: string;
+    grainline: string;
+    seamAllowance: number;
+    hemAllowance: number;
+    allowanceUnit: "inch" | "cm";
+    draftingRuleRef?: string;
+    diagramConfig: {
+      silhouette?: "auto" | "rectangle" | "bodice" | "sleeve" | "bottom";
+      showNotches?: boolean;
+      showAllowances?: boolean;
+    };
+    notes: string;
+    sortOrder: number;
+  }>;
+  rules: Array<{
+    id: string;
+    modelId: string;
+    modelVersion: number;
+    pieceId: string;
+    ruleKey: string;
+    nameMl: string;
+    nameEn: string;
+    targetDimension: string;
+    expression: string;
+    measurementRefs: string[];
+    derivedRefs: string[];
+    unit: "inch" | "cm";
+    descriptionMl: string;
+    descriptionEn: string;
+    sortOrder: number;
+    isEnabled: boolean;
+  }>;
+}
+
+export const verifyBookingDrawingSchema = z.object({
+  bookingId: z.string().uuid(),
+  note: z.string().trim().max(500).optional(),
+  layoutConfig: z.object({
+    outputUnit: z.enum(["inch", "cm"]),
+    fabricMode: z.enum(["open", "folded"]),
+    materialWidth: z.number().finite().positive().max(500),
+    materialLength: z.number().finite().positive().max(2000),
+    gap: z.number().finite().min(0).max(20),
+    oneWayPrint: z.boolean(),
+  }),
+});
+
+export const revokeWorkSchema = z.object({
+  bookingId: z.string().uuid(),
+  reason: z
+    .string()
+    .trim()
+    .min(5, "കാരണം കുറഞ്ഞത് 5 അക്ഷരങ്ങളായിരിക്കണം (Enter a reason of at least 5 characters)")
+    .max(500),
+});
