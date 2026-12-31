@@ -1140,6 +1140,10 @@ export type Database = {
           customer_approved_at: string | null
           customer_id: string
           customer_notes: string | null
+          cutting_diagram_config: Json | null
+          cutting_verified_at: string | null
+          cutting_verified_by: string | null
+          cutting_verified_note: string | null
           fabric_details: string | null
           fabric_notes: string | null
           fabric_source: string
@@ -1180,6 +1184,10 @@ export type Database = {
           customer_approved_at?: string | null
           customer_id: string
           customer_notes?: string | null
+          cutting_diagram_config?: Json | null
+          cutting_verified_at?: string | null
+          cutting_verified_by?: string | null
+          cutting_verified_note?: string | null
           fabric_details?: string | null
           fabric_notes?: string | null
           fabric_source?: string
@@ -1219,6 +1227,10 @@ export type Database = {
           customer_approved_at?: string | null
           customer_id?: string
           customer_notes?: string | null
+          cutting_diagram_config?: Json | null
+          cutting_verified_at?: string | null
+          cutting_verified_by?: string | null
+          cutting_verified_note?: string | null
           fabric_details?: string | null
           fabric_notes?: string | null
           fabric_source?: string
@@ -1270,6 +1282,13 @@ export type Database = {
             columns: ["customer_id"]
             isOneToOne: false
             referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stitching_bookings_cutting_verified_by_fkey"
+            columns: ["cutting_verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
