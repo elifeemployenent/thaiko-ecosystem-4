@@ -229,7 +229,7 @@ function ExpertStitchingPage() {
     }
   }
 
-    async function handleRevoke() {
+     async function handleRevoke() {
     if (!revokeBooking) return;
     if (revokeReason.trim().length < 5) {
       toast.error("കാരണം കുറഞ്ഞത് 5 അക്ഷരങ്ങളായിരിക്കണം (Enter a reason of at least 5 characters)");
@@ -241,13 +241,19 @@ function ExpertStitchingPage() {
         data: { bookingId: revokeBooking.id, reason: revokeReason.trim() },
       });
       if (!res.ok) {
-        toast.error(res.error ?? "പിൻവലിക്കാൻ കഴിഞ്ഞില്ല");
+        toast.error(res.error ?? "പിൻവലിക്കാൻ കഴിഞ്ഞില്ല (Could not revoke booking)");
         return;
       }
       toast.success("വർക്ക് പിൻവലിച്ചു (Work revoked)");
       setRevokeBooking(null);
       setRevokeReason("");
       await loadBookings();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "പിൻവലിക്കാൻ കഴിഞ്ഞില്ല (Could not revoke booking)",
+      );
     } finally {
       setRevoking(false);
     }
