@@ -134,11 +134,17 @@ function AuthenticatedLayout() {
 
   // Update handleSignOut
   async function handleSignOut() {
-    await queryClient.cancelQueries();
-    queryClient.clear();
-    resetGarmentModels();
-    await supabase.auth.signOut();
+    // Leave the signed-in pages first, then drop cached data. Cancelling
+    // queries while those pages are still mounted rejects their pending
+    // loads with CancelledError and blanks the screen.
+    try {
+      await supabase.auth.signOut();
+    } catch (error) {
+      console.error("Sign out failed", error);
+    }
     await navigate({ to: "/auth", replace: true });
+    resetGarmentModels();
+    queryClient.clear();
   }
 
 
