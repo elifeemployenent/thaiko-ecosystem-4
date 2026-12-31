@@ -1385,9 +1385,9 @@ function ExpertStitchingPage() {
               ഈ വർക്ക് പിൻവലിച്ചാൽ അത് പഞ്ചായത്തിലെ ലഭ്യമായ ലിസ്റ്റിലേക്ക് തിരികെ പോകും (Revoking returns this request to the available list for your panchayath).
             </p>
 
-            <div className="space-y-2">
+                        <div className="space-y-2">
               <Label htmlFor="expert-revoke-reason">
-                കാരണം (Reason) *
+                കാരണം (Reason) <span className="text-destructive">*</span>
               </Label>
               <Textarea
                 id="expert-revoke-reason"
@@ -1396,6 +1396,17 @@ function ExpertStitchingPage() {
                 placeholder="പിൻവലിക്കാനുള്ള കാരണം എഴുതുക (കുറഞ്ഞത് 5 അക്ഷരങ്ങൾ)..."
                 rows={3}
               />
+              <p
+                className={
+                  revokeReason.trim().length < 5
+                    ? "text-xs text-destructive"
+                    : "text-xs text-muted-foreground"
+                }
+              >
+                {revokeReason.trim().length < 5
+                  ? `കുറഞ്ഞത് 5 അക്ഷരങ്ങൾ നൽകുക (${revokeReason.trim().length}/5) — Enter at least 5 characters.`
+                  : `${revokeReason.trim().length}/500 അക്ഷരങ്ങൾ (Ready to revoke)`}
+              </p>
             </div>
 
             <div className="flex justify-end gap-2">
@@ -1410,13 +1421,14 @@ function ExpertStitchingPage() {
               </Button>
               <Button
                 variant="destructive"
-                disabled={revoking || revokeReason.trim().length < 5}
+                disabled={revoking}
                 onClick={() => void handleRevoke()}
               >
                 {revoking ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
                 പിൻവലിക്കുക (Confirm Revoke)
               </Button>
             </div>
+
           </div>
         </DialogContent>
       </Dialog>
