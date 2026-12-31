@@ -111,7 +111,11 @@ function ExpertStitchingPage() {
   const [measurementValues, setMeasurementValues] = useState<Record<string, string>>({});
   const [measurementNotes, setMeasurementNotes] = useState("");
   const [stitchingPrice, setStitchingPrice] = useState("");
-  const [savingMeasurement, setSavingMeasurement] = useState(false);
+
+
+    const [savingMeasurement, setSavingMeasurement] = useState(false);
+  const [showOptional, setShowOptional] = useState(false);
+
 
   // Assign tailor dialog
   const [tailorBooking, setTailorBooking] = useState<StitchingBookingView | null>(null);
