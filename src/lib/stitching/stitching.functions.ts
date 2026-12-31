@@ -36,6 +36,8 @@ import {
   type ExpertBookingOptions,
   type ExpertMeasurementPoint,
   type PanchayathStaffOption,
+  type StitchingMeasurementDetailView,
+  type StitchingMeasurementValueView,
 
   
 } from "@/lib/stitching/types";
