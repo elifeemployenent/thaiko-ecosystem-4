@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { canViewExpertDashboard } from "@/lib/roles";
 import {
   acceptExpertBooking,
@@ -47,7 +48,8 @@ export const Route = createFileRoute("/_authenticated/expert/stitching")({
       { title: "അളവെടുപ്പ് ചുമതലകൾ (Measurement Tasks) | THAIKO" },
       {
         name: "description",
-        content: "Accept assigned measurement requests, record measurements, and assign same-panchayath tailors.",
+        content:
+          "Accept assigned measurement requests, record measurements, and assign same-panchayath tailors.",
       },
       { property: "og:title", content: "THAIKO – Measurement Expert Dashboard" },
       {
@@ -90,9 +92,14 @@ function ExpertStitchingPage() {
 
   // Complete measurement dialog
   const [activeBooking, setActiveBooking] = useState<StitchingBookingView | null>(null);
+  const [loadingOptions, setLoadingOptions] = useState(false);
   const [options, setOptions] = useState<ExpertBookingOptions>({ models: [], measurements: [] });
+  const [measurementMode, setMeasurementMode] = useState<"existing" | "new">("new");
   const [modelId, setModelId] = useState("");
   const [measurementId, setMeasurementId] = useState("");
+  const [unit, setUnit] = useState<"inch" | "cm">("inch");
+  const [measurementValues, setMeasurementValues] = useState<Record<string, string>>({});
+  const [measurementNotes, setMeasurementNotes] = useState("");
   const [stitchingPrice, setStitchingPrice] = useState("");
   const [savingMeasurement, setSavingMeasurement] = useState(false);
 
@@ -101,6 +108,13 @@ function ExpertStitchingPage() {
   const [tailors, setTailors] = useState<PanchayathStaffOption[]>([]);
   const [selectedTailorId, setSelectedTailorId] = useState("");
   const [savingTailor, setSavingTailor] = useState(false);
+
+  const selectedModel = options.models.find((m) => m.id === modelId) ?? null;
+  const selectedExistingMeasurement =
+    options.measurements.find((m) => m.id === measurementId) ?? null;
+  const existingModelForPreview = selectedExistingMeasurement
+    ? options.models.find((m) => m.id === selectedExistingMeasurement.modelId) ?? null
+    : null;
 
   async function loadBookings() {
     setLoading(true);
@@ -111,12 +125,10 @@ function ExpertStitchingPage() {
         return;
       }
       setBookings(res.bookings);
-       setAvailable(res.available ?? []);
+      setAvailable(res.available ?? []);
     } finally {
       setLoading(false);
     }
-         
-
   }
 
   useEffect(() => {
@@ -148,42 +160,110 @@ function ExpertStitchingPage() {
       return;
     }
     setActiveBooking(booking);
+    setOptions({ models: [], measurements: [] });
     setModelId(booking.modelId ?? "");
     setMeasurementId(booking.measurementId ?? "");
+    setUnit("inch");
+    setMeasurementValues({});
+    setMeasurementNotes("");
     setStitchingPrice(booking.stitchingPrice > 0 ? String(booking.stitchingPrice) : "");
-    const res = await optionsFn({ data: { customerId: booking.customerId } });
-    if (res.ok) {
+    setLoadingOptions(true);
+    try {
+      const res = await optionsFn({ data: { customerId: booking.customerId } });
+      if (!res.ok) {
+        toast.error(res.error ?? "മോഡലുകൾ ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല");
+        return;
+      }
       setOptions(res.options);
-    } else {
-      toast.error(res.error ?? "മോഡലുകൾ ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല");
+      if (res.options.measurements.length > 0) {
+        setMeasurementMode("existing");
+        const defaultExisting =
+          res.options.measurements.find((m) => m.id === booking.measurementId) ??
+          res.options.measurements[0];
+        if (defaultExisting) {
+          setMeasurementId(defaultExisting.id);
+          setModelId(defaultExisting.modelId);
+        }
+      } else {
+        setMeasurementMode("new");
+      }
+    } finally {
+      setLoadingOptions(false);
+    }
+  }
+
+  function handleSelectModel(nextModelId: string) {
+    setModelId(nextModelId);
+    setMeasurementValues({});
+    const model = options.models.find((m) => m.id === nextModelId);
+    const firstUnit = model?.measurementPoints[0]?.unit;
+    if (firstUnit === "inch" || firstUnit === "cm") {
+      setUnit(firstUnit);
     }
   }
 
   async function handleSaveMeasurement() {
     if (!activeBooking) return;
-    const selectedModel = options.models.find((m) => m.id === modelId);
     const priceNum = Number(stitchingPrice);
+    if (!Number.isFinite(priceNum) || priceNum < 0 || stitchingPrice.trim() === "") {
+      toast.error("സാധുവായ തയ്യൽ നിരക്ക് നൽകുക (Enter a valid price)");
+      return;
+    }
+
+    if (measurementMode === "existing") {
+      const existing = options.measurements.find((m) => m.id === measurementId);
+      if (!existing) {
+        toast.error("പഴയ അളവ് തിരഞ്ഞെടുക്കുക (Select an existing measurement)");
+        return;
+      }
+      setSavingMeasurement(true);
+      try {
+        const res = await completeFn({
+          data: {
+            mode: "existing",
+            bookingId: activeBooking.id,
+            modelId: existing.modelId,
+            modelVersion: existing.modelVersion,
+            measurementId: existing.id,
+            stitchingPrice: priceNum,
+          },
+        });
+        if (!res.ok) {
+          toast.error(res.error ?? "സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല");
+          return;
+        }
+        toast.success("അളവ് വിവരങ്ങൾ സേവ് ചെയ്തു (Measurement completed)");
+        setActiveBooking(null);
+        await loadBookings();
+      } finally {
+        setSavingMeasurement(false);
+      }
+      return;
+    }
+
+    // Take New Measurement mode
     if (!selectedModel) {
       toast.error("മോഡൽ തിരഞ്ഞെടുക്കുക (Select a model)");
       return;
     }
-    if (!measurementId) {
-      toast.error("അളവ് തിരഞ്ഞെടുക്കുക (Select a measurement)");
-      return;
-    }
-    if (!Number.isFinite(priceNum) || priceNum < 0) {
-      toast.error("സാധുവായ തയ്യൽ നിരക്ക് നൽകുക (Enter a valid price)");
-      return;
+    for (const pt of selectedModel.measurementPoints) {
+      if (pt.required && !(measurementValues[pt.id] ?? "").trim()) {
+        toast.error(`ആവശ്യമായ അളവ് നൽകുക: ${pt.nameMl} (${pt.name})`);
+        return;
+      }
     }
 
     setSavingMeasurement(true);
     try {
       const res = await completeFn({
         data: {
+          mode: "new",
           bookingId: activeBooking.id,
           modelId: selectedModel.id,
           modelVersion: selectedModel.publishedVersion,
-          measurementId,
+          unit,
+          values: measurementValues,
+          notes: measurementNotes.trim() || undefined,
           stitchingPrice: priceNum,
         },
       });
@@ -191,7 +271,7 @@ function ExpertStitchingPage() {
         toast.error(res.error ?? "സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല");
         return;
       }
-      toast.success("അളവ് വിവരങ്ങൾ സേവ് ചെയ്തു (Measurement completed)");
+      toast.success("പുതിയ അളവ് സേവ് ചെയ്ത് ബുക്കിംഗ് പൂർത്തിയാക്കി (Saved & Completed)");
       setActiveBooking(null);
       await loadBookings();
     } finally {
@@ -271,7 +351,7 @@ function ExpertStitchingPage() {
           <Loader2 className="size-4 animate-spin" />
           ലോഡ് ചെയ്യുന്നു... (Loading...)
         </div>
-           ) : (
+      ) : (
         <div className="space-y-6">
           {/* Available in your Panchayath (pending, not yet accepted) */}
           <div className="space-y-3">
@@ -399,77 +479,238 @@ function ExpertStitchingPage() {
         </div>
       )}
 
-
       {/* Complete Measurement Dialog */}
       <Dialog open={Boolean(activeBooking)} onOpenChange={(o) => !o && setActiveBooking(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              അളവ് & മോഡൽ സ്ഥിരീകരിക്കുക ({activeBooking?.bookingNumber})
+              അളവ് &amp; മോഡൽ സ്ഥിരീകരിക്കുക ({activeBooking?.bookingNumber})
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label>മോഡൽ (Garment Model)</Label>
-              <Select value={modelId} onValueChange={setModelId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="മോഡൽ തിരഞ്ഞെടുക്കുക (Select model)" />
-                </SelectTrigger>
-                <SelectContent>
-                  {options.models.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.name} ({m.code}) · v{m.publishedVersion}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
 
-            <div className="space-y-1.5">
-              <Label>അളവ് (Saved Measurement)</Label>
-              <Select value={measurementId} onValueChange={setMeasurementId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="അളവ് തിരഞ്ഞെടുക്കുക (Select measurement)" />
-                </SelectTrigger>
-                <SelectContent>
-                  {options.measurements.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.modelId} (v{m.modelVersion}) · {m.status} · {m.unit}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {options.measurements.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  ഈ ഉപഭോക്താവിന് അളവുകൾ ഇല്ല. ആദ്യം{" "}
-                  <Link to="/measurements" className="underline">
-                    അളവുകൾ (Measurements)
-                  </Link>{" "}
-                  പേജിൽ രേഖപ്പെടുത്തുക.
-                </p>
+          {loadingOptions ? (
+            <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
+              മോഡലുകളും പഴയ അളവുകളും ലോഡ് ചെയ്യുന്നു... (Loading...)
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {/* Two options when previous measurement exists */}
+              {options.measurements.length > 0 ? (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Button
+                    type="button"
+                    variant={measurementMode === "existing" ? "default" : "outline"}
+                    onClick={() => setMeasurementMode("existing")}
+                  >
+                    പഴയ അളവ് ഉപയോഗിക്കുക (Use Existing)
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={measurementMode === "new" ? "default" : "outline"}
+                    onClick={() => setMeasurementMode("new")}
+                  >
+                    പുതിയ അളവ് എടുക്കുക (Take New Measurement)
+                  </Button>
+                </div>
               ) : null}
-            </div>
 
-            <div className="space-y-1.5">
-              <Label>തയ്യൽ നിരക്ക് (₹ Stitching Price)</Label>
-              <Input
-                type="number"
-                min={0}
-                value={stitchingPrice}
-                onChange={(e) => setStitchingPrice(e.target.value)}
-                placeholder="ഉദാ: 650"
-              />
-            </div>
+              {measurementMode === "existing" && options.measurements.length > 0 ? (
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label>പഴയ അളവ് തിരഞ്ഞെടുക്കുക (Select Existing Measurement)</Label>
+                    <Select
+                      value={measurementId}
+                      onValueChange={(val) => {
+                        setMeasurementId(val);
+                        const match = options.measurements.find((m) => m.id === val);
+                        if (match) setModelId(match.modelId);
+                      }}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="അളവ് തിരഞ്ഞെടുക്കുക (Select measurement)" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {options.measurements.map((m) => {
+                          const mName =
+                            options.models.find((mod) => mod.id === m.modelId)?.name ?? m.modelId;
+                          return (
+                            <SelectItem key={m.id} value={m.id}>
+                              {mName} (v{m.modelVersion}) · {m.unit} · {m.status}
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-            <Button
-              className="w-full"
-              disabled={savingMeasurement}
-              onClick={() => void handleSaveMeasurement()}
-            >
-              {savingMeasurement ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-              സേവ് ചെയ്യുക (Save & Complete)
-            </Button>
-          </div>
+                  {selectedExistingMeasurement ? (
+                    <Card className="rounded-xl border bg-muted/40">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-semibold">
+                          പഴയ അളവിന്റെ വിവരങ്ങൾ (Saved Measurement Details)
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-2 text-sm">
+                        <p className="text-xs text-muted-foreground">
+                          യൂണിറ്റ് (Unit): {selectedExistingMeasurement.unit.toUpperCase()} ·{" "}
+                          {new Date(selectedExistingMeasurement.measuredAt).toLocaleDateString()}
+                        </p>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {Object.entries(selectedExistingMeasurement.values).map(([key, val]) => {
+                            const point = existingModelForPreview?.measurementPoints.find(
+                              (p) => p.id === key,
+                            );
+                            return (
+                              <div
+                                key={key}
+                                className="flex items-center justify-between rounded-lg border bg-background px-3 py-2"
+                              >
+                                <span className="text-xs text-muted-foreground">
+                                  {point ? `${point.nameMl} (${point.name})` : key}
+                                </span>
+                                <span className="font-medium text-foreground">
+                                  {String(val)} {selectedExistingMeasurement.unit}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {selectedExistingMeasurement.notes ? (
+                          <p className="pt-1 text-xs text-muted-foreground">
+                            കുറിപ്പ് (Notes):{" "}
+                            <span className="text-foreground">
+                              {selectedExistingMeasurement.notes}
+                            </span>
+                          </p>
+                        ) : null}
+                      </CardContent>
+                    </Card>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Step 5 & 6: Published Models */}
+                  <div className="space-y-1.5">
+                    <Label>പ്രസിദ്ധീകരിച്ച മോഡൽ (Published Garment Model)</Label>
+                    <Select value={modelId} onValueChange={handleSelectModel}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="മോഡൽ തിരഞ്ഞെടുക്കുക (Select model)" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {options.models.map((m) => (
+                          <SelectItem key={m.id} value={m.id}>
+                            {m.name} ({m.code}) · v{m.publishedVersion}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Step 8: Unit selector (Inch / CM) */}
+                  <div className="space-y-1.5">
+                    <Label>യൂണിറ്റ് (Unit)</Label>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={unit === "inch" ? "default" : "outline"}
+                        onClick={() => setUnit("inch")}
+                      >
+                        Inch
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={unit === "cm" ? "default" : "outline"}
+                        onClick={() => setUnit("cm")}
+                      >
+                        CM
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Step 7 & 8: Measurement points for selected model */}
+                  {selectedModel ? (
+                    selectedModel.measurementPoints.length === 0 ? (
+                      <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
+                        ഈ മോഡലിൽ Measurement Points ചേർത്തിട്ടില്ല (No measurement points configured for this model).
+                      </p>
+                    ) : (
+                      <div className="space-y-3 rounded-xl border p-4">
+                        <h3 className="text-sm font-semibold text-foreground">
+                          അളവ് വിവരങ്ങൾ (Measurement Points)
+                        </h3>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          {selectedModel.measurementPoints.map((pt) => (
+                            <div key={pt.id} className="space-y-1">
+                              <Label htmlFor={`pt-${pt.id}`} className="text-xs">
+                                {pt.nameMl} ({pt.name})
+                                {pt.required ? (
+                                  <span className="ml-1 text-destructive">*</span>
+                                ) : null}
+                              </Label>
+                              <Input
+                                id={`pt-${pt.id}`}
+                                value={measurementValues[pt.id] ?? ""}
+                                onChange={(e) =>
+                                  setMeasurementValues((prev) => ({
+                                    ...prev,
+                                    [pt.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder={`${unit} അളവ് നൽകുക`}
+                              />
+                              {pt.instructionMl || pt.instructionEn ? (
+                                <p className="text-[11px] text-muted-foreground">
+                                  {pt.instructionMl || pt.instructionEn}
+                                </p>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  ) : null}
+
+                  {/* Step 8: Notes */}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="meas-notes">കുറിപ്പുകൾ (Notes)</Label>
+                    <Textarea
+                      id="meas-notes"
+                      rows={3}
+                      value={measurementNotes}
+                      onChange={(e) => setMeasurementNotes(e.target.value)}
+                      placeholder="പ്രത്യേക ഫിറ്റിംഗ് നിർദേശങ്ങൾ / കുറിപ്പുകൾ (Optional fitting notes)"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Step 9: Stitching Price */}
+              <div className="space-y-1.5">
+                <Label htmlFor="stitching-price">തയ്യൽ നിരക്ക് (₹ Stitching Price)</Label>
+                <Input
+                  id="stitching-price"
+                  type="number"
+                  min={0}
+                  value={stitchingPrice}
+                  onChange={(e) => setStitchingPrice(e.target.value)}
+                  placeholder="ഉദാ: 650"
+                />
+              </div>
+
+              {/* Step 10 & 11: Save & Complete */}
+              <Button
+                className="w-full"
+                disabled={savingMeasurement || loadingOptions}
+                onClick={() => void handleSaveMeasurement()}
+              >
+                {savingMeasurement ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                സേവ് ചെയ്ത് പൂർത്തിയാക്കുക (Save &amp; Complete)
+              </Button>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 
