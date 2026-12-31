@@ -1152,26 +1152,48 @@ export const assignMeasurementExpert = createServerFn({ method: "POST" })
 
     const nextStatus = booking.status === "pending" ? "expert_assigned" : booking.status;
 
-    const { error: updateError } = await supabaseAdmin
+    const { data: updated, error: updateError } = await supabaseAdmin
       .from("stitching_bookings")
       .update({
         assigned_measurement_expert_id: data.expertId,
         measurement_expert_accepted_at: null,
         status: nextStatus,
       } as never)
-      .eq("id", data.bookingId);
+      .eq("id", data.bookingId)
+      .select("id")
+      .maybeSingle();
 
-    if (updateError) {
-      return { ok: false, error: "എക്സ്പെർട്ടിനെ നിയോഗിക്കാൻ കഴിഞ്ഞില്ല (Could not assign expert)" };
+    if (updateError || !updated) {
+      console.error("assignMeasurementExpert: booking update failed", {
+        bookingId: data.bookingId,
+        expertId: data.expertId,
+        code: updateError?.code,
+        message: updateError?.message,
+        details: updateError?.details,
+      });
+      const code = updateError?.code ?? "NO_ROW";
+      return {
+        ok: false,
+        error: `എക്സ്പെർട്ടിനെ നിയോഗിക്കാൻ കഴിഞ്ഞില്ല (Could not assign expert) [${code}]`,
+      };
     }
 
-    await supabaseAdmin.from("stitching_booking_status_history").insert({
-      booking_id: data.bookingId,
-      from_status: booking.status,
-      to_status: nextStatus,
-      changed_by_staff_id: context.userId,
-      note: data.note ?? `Assigned measurement expert: ${expertProfile.full_name}`,
-    });
+    const { error: historyError } = await supabaseAdmin
+      .from("stitching_booking_status_history")
+      .insert({
+        booking_id: data.bookingId,
+        from_status: booking.status,
+        to_status: nextStatus,
+        changed_by_staff_id: context.userId,
+        note: data.note ?? `Assigned measurement expert: ${expertProfile.full_name}`,
+      });
+    if (historyError) {
+      console.error("assignMeasurementExpert: history insert failed", {
+        bookingId: data.bookingId,
+        code: historyError.code,
+        message: historyError.message,
+      });
+    }
 
     return { ok: true };
   });
@@ -1440,7 +1462,7 @@ export const assignTailor = createServerFn({ method: "POST" })
         ? "tailor_assigned"
         : booking.status;
 
-    const { error } = await supabaseAdmin
+    const { data: updated, error } = await supabaseAdmin
       .from("stitching_bookings")
       .update({
         assigned_tailor_id: data.tailorId,
@@ -1448,19 +1470,41 @@ export const assignTailor = createServerFn({ method: "POST" })
         tailor_assigned_at: new Date().toISOString(),
         status: nextStatus,
       } as never)
-      .eq("id", data.bookingId);
+      .eq("id", data.bookingId)
+      .select("id")
+      .maybeSingle();
 
-    if (error) {
-      return { ok: false, error: "ടെയ്‌ലറെ നിയോഗിക്കാൻ കഴിഞ്ഞില്ല (Could not assign tailor)" };
+    if (error || !updated) {
+      console.error("assignTailor: booking update failed", {
+        bookingId: data.bookingId,
+        tailorId: data.tailorId,
+        code: error?.code,
+        message: error?.message,
+        details: error?.details,
+      });
+      const code = error?.code ?? "NO_ROW";
+      return {
+        ok: false,
+        error: `ടെയ്‌ലറെ നിയോഗിക്കാൻ കഴിഞ്ഞില്ല (Could not assign tailor) [${code}]`,
+      };
     }
 
-    await supabaseAdmin.from("stitching_booking_status_history").insert({
-      booking_id: data.bookingId,
-      from_status: booking.status,
-      to_status: nextStatus,
-      changed_by_staff_id: context.userId,
-      note: data.note ?? `Assigned tailor: ${tailorProfile.full_name}`,
-    });
+    const { error: historyError } = await supabaseAdmin
+      .from("stitching_booking_status_history")
+      .insert({
+        booking_id: data.bookingId,
+        from_status: booking.status,
+        to_status: nextStatus,
+        changed_by_staff_id: context.userId,
+        note: data.note ?? `Assigned tailor: ${tailorProfile.full_name}`,
+      });
+    if (historyError) {
+      console.error("assignTailor: history insert failed", {
+        bookingId: data.bookingId,
+        code: historyError.code,
+        message: historyError.message,
+      });
+    }
 
     return { ok: true };
   });

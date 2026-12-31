@@ -217,6 +217,10 @@ function StaffStitchingBookingDetailPage() {
       }
       toast.success("എക്സ്പെർട്ടിനെ നിയോഗിച്ചു (Expert assigned)");
       await loadDetail();
+    } catch (err) {
+      console.error("handleAssignExpert failed", err);
+      const detail = err instanceof Error && err.message ? `: ${err.message}` : "";
+      toast.error(`എക്സ്പെർട്ടിനെ നിയോഗിക്കുന്നതിനിടെ പിശക് (Error assigning expert)${detail}`);
     } finally {
       setSavingExpert(false);
     }
@@ -238,6 +242,10 @@ function StaffStitchingBookingDetailPage() {
       }
       toast.success("ടെയ്‌ലറെ നിയോഗിച്ചു (Tailor assigned)");
       await loadDetail();
+    } catch (err) {
+      console.error("handleAssignTailor failed", err);
+      const detail = err instanceof Error && err.message ? `: ${err.message}` : "";
+      toast.error(`ടെയ്‌ലറെ നിയോഗിക്കുന്നതിനിടെ പിശക് (Error assigning tailor)${detail}`);
     } finally {
       setSavingTailor(false);
     }
@@ -424,7 +432,7 @@ function StaffStitchingBookingDetailPage() {
                 </SelectContent>
               </Select>
               <Button
-                disabled={savingExpert || !booking.panchayathId}
+                disabled={savingExpert || !booking.panchayathId || !selectedExpertId}
                 onClick={() => void handleAssignExpert()}
               >
                 {savingExpert ? <Loader2 className="size-4 animate-spin" /> : "നിയോഗിക്കുക"}
@@ -454,7 +462,7 @@ function StaffStitchingBookingDetailPage() {
               </Select>
               <Button
                 variant="outline"
-                disabled={savingTailor || !booking.panchayathId}
+                disabled={savingTailor || !booking.panchayathId || !selectedTailorId}
                 onClick={() => void handleAssignTailor()}
               >
                 {savingTailor ? <Loader2 className="size-4 animate-spin" /> : "നിയോഗിക്കുക"}
