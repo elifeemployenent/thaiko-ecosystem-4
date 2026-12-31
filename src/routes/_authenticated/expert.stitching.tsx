@@ -139,6 +139,10 @@ function ExpertStitchingPage() {
   const [bookings, setBookings] = useState<StitchingBookingView[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [available, setAvailable] = useState<StitchingBookingView[]>([]);
+  const [models, setModels] = useState<ExpertModelSummary[]>([]);
+  const [dashboardFilter, setDashboardFilter] = useState<"all" | "new" | "pending" | "attended">(
+    "all",
+  );
 
   // Complete measurement dialog
   const [activeBooking, setActiveBooking] = useState<StitchingBookingView | null>(null);
