@@ -1,15 +1,25 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Eye, Loader2, RefreshCw, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
+import { BookingCuttingDialog } from "@/components/stitching/booking-cutting-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { canViewTailorDashboard } from "@/lib/roles";
 import {
   listTailorBookings,
+  revokeTailorJob,
   updateTailorJobStatus,
 } from "@/lib/stitching/stitching.functions";
 import {
@@ -25,7 +35,8 @@ export const Route = createFileRoute("/_authenticated/tailor/stitching")({
       { title: "തയ്യൽ ജോലികൾ (Tailor Jobs) | THAIKO" },
       {
         name: "description",
-        content: "View assigned stitching jobs and update cutting, stitching, and quality check status.",
+        content:
+          "View assigned stitching jobs, inspect measurements and verified cutting drawings, and update job status.",
       },
       { property: "og:title", content: "THAIKO – Tailor Dashboard" },
       {
@@ -66,10 +77,16 @@ function TailorStitchingPage() {
 
   const listFn = useServerFn(listTailorBookings);
   const updateFn = useServerFn(updateTailorJobStatus);
+  const revokeFn = useServerFn(revokeTailorJob);
 
   const [loading, setLoading] = useState(true);
   const [bookings, setBookings] = useState<StitchingBookingView[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [drawingBooking, setDrawingBooking] = useState<StitchingBookingView | null>(null);
+  const [revokeBooking, setRevokeBooking] = useState<StitchingBookingView | null>(null);
+  const [revokeReason, setRevokeReason] = useState("");
+  const [revoking, setRevoking] = useState(false);
 
   async function loadJobs() {
     setLoading(true);
@@ -108,6 +125,30 @@ function TailorStitchingPage() {
     }
   }
 
+  async function handleRevoke() {
+    if (!revokeBooking) return;
+    if (revokeReason.trim().length < 5) {
+      toast.error("കാരണം കുറഞ്ഞത് 5 അക്ഷരങ്ങളായിരിക്കണം (Enter a reason of at least 5 characters)");
+      return;
+    }
+    setRevoking(true);
+    try {
+      const res = await revokeFn({
+        data: { bookingId: revokeBooking.id, reason: revokeReason.trim() },
+      });
+      if (!res.ok) {
+        toast.error(res.error ?? "ജോലി പിൻവലിക്കാൻ കഴിഞ്ഞില്ല");
+        return;
+      }
+      toast.success("ജോലി പിൻവലിച്ചു (Job revoked)");
+      setRevokeBooking(null);
+      setRevokeReason("");
+      await loadJobs();
+    } finally {
+      setRevoking(false);
+    }
+  }
+
   if (!allowed) {
     return (
       <Card className="rounded-2xl">
@@ -129,7 +170,7 @@ function TailorStitchingPage() {
             തയ്യൽ ജോലികൾ (Tailor Jobs)
           </h1>
           <p className="text-sm text-muted-foreground">
-            നിങ്ങൾക്ക് നിയോഗിച്ച തയ്യൽ ജോലികളുടെ പുരോഗതി അപ്ഡേറ്റ് ചെയ്യുക.
+            അളവുകളും കട്ടിംഗ് ഡ്രോയിംഗും കണ്ട് തയ്യൽ ജോലികളുടെ പുരോഗതി അപ്ഡേറ്റ് ചെയ്യുക.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void loadJobs()} disabled={loading}>
@@ -153,6 +194,13 @@ function TailorStitchingPage() {
         <div className="space-y-3">
           {bookings.map((b) => {
             const action = nextActionFor(b.status);
+            const canRevoke = ![
+              "ready_for_delivery",
+              "delivered",
+              "completed",
+              "cancelled",
+            ].includes(b.status);
+
             return (
               <Card key={b.id} className="rounded-2xl">
                 <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-5">
@@ -161,6 +209,9 @@ function TailorStitchingPage() {
                       <span className="font-semibold text-foreground">{b.bookingNumber}</span>
                       <Badge variant="secondary">{statusLabel(b.status)}</Badge>
                       {b.panchayathName ? <Badge variant="outline">{b.panchayathName}</Badge> : null}
+                      {b.cuttingVerifiedAt ? (
+                        <Badge variant="default">ഡ്രോയിംഗ് അംഗീകരിച്ചു (Verified)</Badge>
+                      ) : null}
                     </div>
                     <p className="text-sm text-foreground">
                       മോഡൽ (Model):{" "}
@@ -175,22 +226,107 @@ function TailorStitchingPage() {
                     </p>
                   </div>
 
-                  {action ? (
-                    <Button
-                      size="sm"
-                      disabled={busyId === b.id}
-                      onClick={() => void handleAdvance(b.id, action.target)}
-                    >
-                      {busyId === b.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                      {action.label}
-                    </Button>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {b.modelId && b.measurementId ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setDrawingBooking(b)}
+                      >
+                        <Eye className="mr-2 size-4" />
+                        അളവ് &amp; ഡ്രോയിംഗ് (View Drawing)
+                      </Button>
+                    ) : null}
+
+                    {action ? (
+                      <Button
+                        size="sm"
+                        disabled={busyId === b.id}
+                        onClick={() => void handleAdvance(b.id, action.target)}
+                      >
+                        {busyId === b.id ? (
+                          <Loader2 className="mr-2 size-4 animate-spin" />
+                        ) : null}
+                        {action.label}
+                      </Button>
+                    ) : null}
+
+                    {canRevoke ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => {
+                          setRevokeBooking(b);
+                          setRevokeReason("");
+                        }}
+                      >
+                        <RotateCcw className="mr-2 size-4" />
+                        പിൻവലിക്കുക (Revoke)
+                      </Button>
+                    ) : null}
+                  </div>
                 </CardContent>
               </Card>
             );
           })}
         </div>
       )}
+
+      {/* Measurements & Verified Cutting Drawing Viewer */}
+      <BookingCuttingDialog
+        bookingId={drawingBooking?.id ?? null}
+        bookingNumber={drawingBooking?.bookingNumber}
+        open={Boolean(drawingBooking)}
+        onOpenChange={(o) => !o && setDrawingBooking(null)}
+        canVerify={false}
+      />
+
+      {/* Revoke Job Dialog */}
+      <Dialog
+        open={Boolean(revokeBooking)}
+        onOpenChange={(o) => {
+          if (!o) {
+            setRevokeBooking(null);
+            setRevokeReason("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              ജോലി പിൻവലിക്കുക ({revokeBooking?.bookingNumber})
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-xs text-muted-foreground">
+              ഈ ജോലി പിൻവലിച്ചാൽ എക്സ്പെർട്ടിന് മറ്റൊരു ടെയ്‌ലറെ നിയോഗിക്കാനാകും.
+              (Revoking returns this booking so the expert can assign another tailor.)
+            </p>
+            <div className="space-y-1.5">
+              <Label htmlFor="tailor-revoke-reason">
+                കാരണം (Reason) <span className="text-destructive">*</span>
+              </Label>
+              <Textarea
+                id="tailor-revoke-reason"
+                rows={3}
+                value={revokeReason}
+                onChange={(e) => setRevokeReason(e.target.value)}
+                placeholder="പിൻവലിക്കാനുള്ള കാരണം വ്യക്തമാക്കുക (Explain why you are revoking)"
+              />
+            </div>
+            <Button
+              variant="destructive"
+              className="w-full"
+              disabled={revoking || revokeReason.trim().length < 5}
+              onClick={() => void handleRevoke()}
+            >
+              {revoking ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+              പിൻവലിക്കുക (Confirm Revoke)
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
