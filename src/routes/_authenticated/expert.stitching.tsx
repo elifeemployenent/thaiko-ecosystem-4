@@ -703,48 +703,113 @@ function ExpertStitchingPage() {
                     </div>
                   </div>
 
-                  {/* Step 7 & 8: Measurement points for selected model */}
+                                 {/* Step 7 & 8: Measurement points for selected model */}
                   {selectedModel ? (
                     selectedModel.measurementPoints.length === 0 ? (
                       <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
-                        ഈ മോഡലിൽ Measurement Points ചേർത്തിട്ടില്ല (No measurement points configured for this model).
+                        ഈ മോഡലിൽ Measurement Points ചേർത്തിട്ടില്ല (No measurement points configured
+                        for this model).
                       </p>
                     ) : (
-                      <div className="space-y-3 rounded-xl border p-4">
-                        <h3 className="text-sm font-semibold text-foreground">
-                          അളവ് വിവരങ്ങൾ (Measurement Points)
-                        </h3>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          {selectedModel.measurementPoints.map((pt) => (
-                            <div key={pt.id} className="space-y-1">
-                              <Label htmlFor={`pt-${pt.id}`} className="text-xs">
-                                {pt.nameMl} ({pt.name})
-                                {pt.required ? (
-                                  <span className="ml-1 text-destructive">*</span>
-                                ) : null}
-                              </Label>
-                              <Input
-                                id={`pt-${pt.id}`}
-                                value={measurementValues[pt.id] ?? ""}
-                                onChange={(e) =>
-                                  setMeasurementValues((prev) => ({
-                                    ...prev,
-                                    [pt.id]: e.target.value,
-                                  }))
-                                }
-                                placeholder={`${unit} അളവ് നൽകുക`}
-                              />
-                              {pt.instructionMl || pt.instructionEn ? (
-                                <p className="text-[11px] text-muted-foreground">
-                                  {pt.instructionMl || pt.instructionEn}
-                                </p>
-                              ) : null}
-                            </div>
-                          ))}
+                      <div className="space-y-4 rounded-xl border p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-semibold text-foreground">
+                            അളവ് വിവരങ്ങൾ (Measurement Points)
+                          </h3>
+                          <span className="text-xs text-muted-foreground">
+                            {requiredPoints.length} നിർബന്ധം (Required) · {optionalPoints.length}{" "}
+                            ഐച്ഛികം (Optional)
+                          </span>
                         </div>
+
+                        {requiredPoints.length > 0 ? (
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            {requiredPoints.map((pt) => (
+                              <div key={pt.id} className="space-y-1">
+                                <Label htmlFor={`pt-${pt.id}`} className="text-xs">
+                                  {pt.nameMl} ({pt.name})
+                                  <span className="ml-1 text-destructive">*</span>
+                                </Label>
+                                <Input
+                                  id={`pt-${pt.id}`}
+                                  value={measurementValues[pt.id] ?? ""}
+                                  onChange={(e) =>
+                                    setMeasurementValues((prev) => ({
+                                      ...prev,
+                                      [pt.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder={`${unit} അളവ് നൽകുക`}
+                                />
+                                {pt.instructionMl || pt.instructionEn ? (
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {pt.instructionMl || pt.instructionEn}
+                                  </p>
+                                ) : null}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
+                            നിർബന്ധ അളവുകൾ ഒന്നുമില്ല (No required measurement points).
+                          </p>
+                        )}
+
+                        {optionalPoints.length > 0 ? (
+                          <div className="space-y-3 border-t pt-3">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              aria-expanded={showOptional}
+                              onClick={() => setShowOptional((prev) => !prev)}
+                              className="w-full justify-between"
+                            >
+                              <span>
+                                {showOptional
+                                  ? "ഐച്ഛിക അളവുകൾ മറയ്ക്കുക · Hide Optional Measurements"
+                                  : `ഐച്ഛിക അളവുകൾ കാണിക്കുക (${optionalPoints.length}) · Show Optional Measurements (${optionalPoints.length})`}
+                              </span>
+                              {showOptional ? (
+                                <ChevronUp className="size-4 shrink-0" />
+                              ) : (
+                                <ChevronDown className="size-4 shrink-0" />
+                              )}
+                            </Button>
+
+                            {showOptional ? (
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                {optionalPoints.map((pt) => (
+                                  <div key={pt.id} className="space-y-1">
+                                    <Label htmlFor={`pt-${pt.id}`} className="text-xs">
+                                      {pt.nameMl} ({pt.name})
+                                    </Label>
+                                    <Input
+                                      id={`pt-${pt.id}`}
+                                      value={measurementValues[pt.id] ?? ""}
+                                      onChange={(e) =>
+                                        setMeasurementValues((prev) => ({
+                                          ...prev,
+                                          [pt.id]: e.target.value,
+                                        }))
+                                      }
+                                      placeholder={`${unit} അളവ് നൽകുക`}
+                                    />
+                                    {pt.instructionMl || pt.instructionEn ? (
+                                      <p className="text-[11px] text-muted-foreground">
+                                        {pt.instructionMl || pt.instructionEn}
+                                      </p>
+                                    ) : null}
+                                  </div>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </div>
                     )
                   ) : null}
+
 
                   {/* Step 8: Notes */}
                   <div className="space-y-1.5">
