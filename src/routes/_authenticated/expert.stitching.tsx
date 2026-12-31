@@ -111,10 +111,11 @@ function ExpertStitchingPage() {
         return;
       }
       setBookings(res.bookings);
+       setAvailable(res.available ?? []);
     } finally {
       setLoading(false);
     }
-          setAvailable(res.available ?? []);
+         
 
   }
 
