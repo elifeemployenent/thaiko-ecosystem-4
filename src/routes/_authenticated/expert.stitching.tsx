@@ -5,8 +5,13 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
+  Eye,
   Loader2,
+  Pencil,
+  PlayCircle,
   RefreshCw,
   Ruler,
   Scissors,
@@ -47,6 +52,8 @@ import {
   STITCHING_STATUS_LABELS,
   type CollectionMethod,
   type ExpertBookingOptions,
+  type ExpertMeasurementPoint,
+  type ExpertModelImages,
   type PanchayathStaffOption,
   type StitchingBookingView,
   type StitchingStatus,
@@ -84,6 +91,28 @@ function methodLabel(method: string | null) {
   return entry ? `${entry.ml} (${entry.en})` : method;
 }
 
+const IMAGE_SLOT_LABELS: Array<{ key: keyof ExpertModelImages; ml: string; en: string }> = [
+  { key: "main", ml: "പ്രധാന ചിത്രം", en: "Main" },
+  { key: "front", ml: "മുൻവശം", en: "Front" },
+  { key: "back", ml: "പിൻവശം", en: "Back" },
+  { key: "side", ml: "വശം", en: "Side" },
+];
+
+function getModelGalleryImages(
+  images: ExpertModelImages | undefined,
+  fallback: string | null,
+): Array<{ key: string; label: string; url: string }> {
+  if (images) {
+    const entries = IMAGE_SLOT_LABELS.filter((slot) => Boolean(images[slot.key])).map((slot) => ({
+      key: slot.key,
+      label: `${slot.ml} (${slot.en})`,
+      url: images[slot.key],
+    }));
+    if (entries.length > 0) return entries;
+  }
+  return fallback ? [{ key: "main", label: "പ്രധാന ചിത്രം (Main)", url: fallback }] : [];
+}
+
 function ExpertStitchingPage() {
   const { me } = Route.useRouteContext();
   const allowed = canViewExpertDashboard(me.roles);
@@ -111,11 +140,13 @@ function ExpertStitchingPage() {
   const [measurementValues, setMeasurementValues] = useState<Record<string, string>>({});
   const [measurementNotes, setMeasurementNotes] = useState("");
   const [stitchingPrice, setStitchingPrice] = useState("");
-
-
-    const [savingMeasurement, setSavingMeasurement] = useState(false);
+  const [savingMeasurement, setSavingMeasurement] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
 
+  // One-by-one measurement popup state
+  const [popupOpen, setPopupOpen] = useState(false);
+  const [popupPoints, setPopupPoints] = useState<ExpertMeasurementPoint[]>([]);
+  const [popupStep, setPopupStep] = useState(0); // popupPoints.length === Final Preview
 
   // Assign tailor dialog
   const [tailorBooking, setTailorBooking] = useState<StitchingBookingView | null>(null);
@@ -129,13 +160,23 @@ function ExpertStitchingPage() {
   const existingModelForPreview = selectedExistingMeasurement
     ? options.models.find((m) => m.id === selectedExistingMeasurement.modelId) ?? null
     : null;
- 
+
   const requiredPoints = selectedModel
     ? selectedModel.measurementPoints.filter((pt) => pt.required)
     : [];
   const optionalPoints = selectedModel
     ? selectedModel.measurementPoints.filter((pt) => !pt.required)
     : [];
+
+  const filledRequiredCount = requiredPoints.filter(
+    (pt) => (measurementValues[pt.id] ?? "").trim().length > 0,
+  ).length;
+  const filledOptionalCount = optionalPoints.filter(
+    (pt) => (measurementValues[pt.id] ?? "").trim().length > 0,
+  ).length;
+
+  const isPreviewStep = popupStep >= popupPoints.length;
+  const currentPopupPoint = !isPreviewStep ? (popupPoints[popupStep] ?? null) : null;
 
   async function loadBookings() {
     setLoading(true);
@@ -186,8 +227,11 @@ function ExpertStitchingPage() {
     setMeasurementId(booking.measurementId ?? "");
     setUnit("inch");
     setMeasurementValues({});
-        setMeasurementNotes("");
+    setMeasurementNotes("");
     setShowOptional(false);
+    setPopupOpen(false);
+    setPopupPoints([]);
+    setPopupStep(0);
     setStitchingPrice(booking.stitchingPrice > 0 ? String(booking.stitchingPrice) : "");
 
     setLoadingOptions(true);
@@ -215,10 +259,11 @@ function ExpertStitchingPage() {
     }
   }
 
-   function handleSelectModel(nextModelId: string) {
+  function handleSelectModel(nextModelId: string) {
     setModelId(nextModelId);
     setMeasurementValues({});
     setShowOptional(false);
+    setPopupOpen(false);
     const model = options.models.find((m) => m.id === nextModelId);
     const firstUnit = model?.measurementPoints[0]?.unit;
     if (firstUnit === "inch" || firstUnit === "cm") {
@@ -226,6 +271,36 @@ function ExpertStitchingPage() {
     }
   }
 
+  function handleChangeModel() {
+    setModelId("");
+    setMeasurementValues({});
+    setShowOptional(false);
+    setPopupOpen(false);
+  }
+
+  function openMeasurementPopup(
+    points: ExpertMeasurementPoint[],
+    startAt: number | "preview" = 0,
+  ) {
+    if (points.length === 0) return;
+    setPopupPoints(points);
+    setPopupStep(startAt === "preview" ? points.length : Math.min(Math.max(startAt, 0), points.length));
+    setPopupOpen(true);
+  }
+
+  function handlePopupNext() {
+    if (currentPopupPoint?.required && !(measurementValues[currentPopupPoint.id] ?? "").trim()) {
+      toast.error(
+        `ആവശ്യമായ അളവ് നൽകുക: ${currentPopupPoint.nameMl} (${currentPopupPoint.name})`,
+      );
+      return;
+    }
+    setPopupStep((prev) => Math.min(prev + 1, popupPoints.length));
+  }
+
+  function handlePopupBack() {
+    setPopupStep((prev) => Math.max(prev - 1, 0));
+  }
 
   async function handleSaveMeasurement() {
     if (!activeBooking) return;
@@ -266,12 +341,11 @@ function ExpertStitchingPage() {
       return;
     }
 
-    // Take New Measurement mode
     if (!selectedModel) {
       toast.error("മോഡൽ തിരഞ്ഞെടുക്കുക (Select a model)");
       return;
     }
-        for (const pt of requiredPoints) {
+    for (const pt of requiredPoints) {
       if (!(measurementValues[pt.id] ?? "").trim()) {
         toast.error(`ആവശ്യമായ അളവ് നൽകുക: ${pt.nameMl} (${pt.name})`);
         return;
@@ -363,6 +437,10 @@ function ExpertStitchingPage() {
     );
   }
 
+  const selectedModelImages = selectedModel
+    ? getModelGalleryImages(selectedModel.images, selectedModel.imageUrl)
+    : [];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -387,7 +465,7 @@ function ExpertStitchingPage() {
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Available in your Panchayath (pending, not yet accepted) */}
+          {/* Available in your Panchayath */}
           <div className="space-y-3">
             <h2 className="text-lg font-semibold text-foreground">
               ലഭ്യമായ പുതിയ അഭ്യർത്ഥനകൾ (Available in Your Panchayath)
@@ -434,7 +512,7 @@ function ExpertStitchingPage() {
             )}
           </div>
 
-          {/* Your assigned / accepted bookings */}
+          {/* My Assigned Tasks */}
           <div className="space-y-3">
             <h2 className="text-lg font-semibold text-foreground">
               എന്റെ ചുമതലകൾ (My Assigned Tasks)
@@ -514,7 +592,15 @@ function ExpertStitchingPage() {
       )}
 
       {/* Complete Measurement Dialog */}
-      <Dialog open={Boolean(activeBooking)} onOpenChange={(o) => !o && setActiveBooking(null)}>
+      <Dialog
+        open={Boolean(activeBooking)}
+        onOpenChange={(o) => {
+          if (!o) {
+            setPopupOpen(false);
+            setActiveBooking(null);
+          }
+        }}
+      >
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
@@ -529,7 +615,6 @@ function ExpertStitchingPage() {
             </div>
           ) : (
             <div className="space-y-5">
-              {/* Two options when previous measurement exists */}
               {options.measurements.length > 0 ? (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <Button
@@ -624,63 +709,107 @@ function ExpertStitchingPage() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                                  {/* Step 5 & 6: Published Models */}
+                  {/* Published Garment Model — hide others once selected and show all images */}
                   <div className="space-y-2">
-                    <Label>പ്രസിദ്ധീകരിച്ച മോഡൽ (Published Garment Model)</Label>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Label>പ്രസിദ്ധീകരിച്ച മോഡൽ (Published Garment Model)</Label>
+                      {selectedModel ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleChangeModel}
+                        >
+                          മോഡൽ മാറ്റുക (Change Model)
+                        </Button>
+                      ) : null}
+                    </div>
+
                     {options.models.length === 0 ? (
                       <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
                         പ്രസിദ്ധീകരിച്ച മോഡലുകൾ ലഭ്യമല്ല (No published models available).
                       </p>
+                    ) : selectedModel ? (
+                      <Card className="overflow-hidden rounded-xl border-primary/50 bg-card">
+                        <CardContent className="space-y-3 p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="text-base font-semibold text-foreground">
+                                {selectedModel.name}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {selectedModel.code} · v{selectedModel.publishedVersion}
+                              </p>
+                            </div>
+                            <Badge variant="default" className="gap-1">
+                              <CheckCircle2 className="size-3.5" />
+                              തിരഞ്ഞെടുത്തത് (Selected)
+                            </Badge>
+                          </div>
+
+                          {selectedModelImages.length > 0 ? (
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                              {selectedModelImages.map((img) => (
+                                <figure key={img.key} className="space-y-1">
+                                  <div className="aspect-[3/4] w-full overflow-hidden rounded-lg border bg-muted">
+                                    <img
+                                      src={img.url}
+                                      alt={`${selectedModel.name} - ${img.label}`}
+                                      loading="lazy"
+                                      className="size-full object-cover"
+                                    />
+                                  </div>
+                                  <figcaption className="text-center text-[11px] text-muted-foreground">
+                                    {img.label}
+                                  </figcaption>
+                                </figure>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
+                              ചിത്രങ്ങൾ ലഭ്യമല്ല (No images available for this model).
+                            </p>
+                          )}
+                        </CardContent>
+                      </Card>
                     ) : (
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                        {options.models.map((m) => {
-                          const isSelected = modelId === m.id;
-                          return (
-                            <button
-                              key={m.id}
-                              type="button"
-                              onClick={() => handleSelectModel(m.id)}
-                              className={`overflow-hidden rounded-xl border bg-card text-left transition-all ${
-                                isSelected
-                                  ? "border-primary ring-2 ring-primary/30"
-                                  : "border-border hover:border-primary/50"
-                              }`}
-                            >
-                              <div className="relative aspect-[3/4] w-full bg-muted">
-                                {m.imageUrl ? (
-                                  <img
-                                    src={m.imageUrl}
-                                    alt={m.name}
-                                    loading="lazy"
-                                    className="size-full object-cover"
-                                  />
-                                ) : (
-                                  <p className="flex size-full items-center justify-center p-2 text-center text-xs text-muted-foreground">
-                                    ചിത്രം ഇല്ല · No image
-                                  </p>
-                                )}
-                                {isSelected ? (
-                                  <span className="absolute right-2 top-2 inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                                    <CheckCircle2 className="size-4" />
-                                  </span>
-                                ) : null}
-                              </div>
-                              <div className="space-y-0.5 p-2.5">
-                                <p className="line-clamp-2 text-sm font-medium text-foreground">
-                                  {m.name}
+                        {options.models.map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => handleSelectModel(m.id)}
+                            className="overflow-hidden rounded-xl border border-border bg-card text-left transition-all hover:border-primary/50"
+                          >
+                            <div className="relative aspect-[3/4] w-full bg-muted">
+                              {m.imageUrl ? (
+                                <img
+                                  src={m.imageUrl}
+                                  alt={m.name}
+                                  loading="lazy"
+                                  className="size-full object-cover"
+                                />
+                              ) : (
+                                <p className="flex size-full items-center justify-center p-2 text-center text-xs text-muted-foreground">
+                                  ചിത്രം ഇല്ല · No image
                                 </p>
-                                <p className="text-xs text-muted-foreground">
-                                  {m.code} · v{m.publishedVersion}
-                                </p>
-                              </div>
-                            </button>
-                          );
-                        })}
+                              )}
+                            </div>
+                            <div className="space-y-0.5 p-2.5">
+                              <p className="line-clamp-2 text-sm font-medium text-foreground">
+                                {m.name}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {m.code} · v{m.publishedVersion}
+                              </p>
+                            </div>
+                          </button>
+                        ))}
                       </div>
                     )}
                   </div>
 
-                  {/* Step 8: Unit selector (Inch / CM) */}
+                  {/* Unit selector */}
                   <div className="space-y-1.5">
                     <Label>യൂണിറ്റ് (Unit)</Label>
                     <div className="flex gap-2">
@@ -703,7 +832,7 @@ function ExpertStitchingPage() {
                     </div>
                   </div>
 
-                                 {/* Step 7 & 8: Measurement points for selected model */}
+                  {/* Measurement Points — launches one-by-one popup with reference image & final preview */}
                   {selectedModel ? (
                     selectedModel.measurementPoints.length === 0 ? (
                       <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
@@ -711,43 +840,80 @@ function ExpertStitchingPage() {
                         for this model).
                       </p>
                     ) : (
-                      <div className="space-y-4 rounded-xl border p-4">
+                      <div className="space-y-3 rounded-xl border p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="text-sm font-semibold text-foreground">
-                            അളവ് വിവരങ്ങൾ (Measurement Points)
-                          </h3>
-                          <span className="text-xs text-muted-foreground">
-                            {requiredPoints.length} നിർബന്ധം (Required) · {optionalPoints.length}{" "}
-                            ഐച്ഛികം (Optional)
-                          </span>
+                          <div>
+                            <h3 className="text-sm font-semibold text-foreground">
+                              അളവ് വിവരങ്ങൾ (Measurement Points)
+                            </h3>
+                            <p className="text-xs text-muted-foreground">
+                              നിർബന്ധം (Required): {filledRequiredCount}/{requiredPoints.length}
+                              {optionalPoints.length > 0
+                                ? ` · ഐച്ഛികം (Optional): ${filledOptionalCount}/${optionalPoints.length}`
+                                : ""}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            {requiredPoints.length > 0 ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => openMeasurementPopup(requiredPoints, 0)}
+                              >
+                                <Ruler className="mr-2 size-4" />
+                                {filledRequiredCount === 0
+                                  ? "അളവ് എടുക്കൽ തുടങ്ങുക (Start)"
+                                  : "ഒന്നൊന്നായി അളവ് എടുക്കുക (Step-by-Step)"}
+                              </Button>
+                            ) : null}
+
+                            {filledRequiredCount > 0 || filledOptionalCount > 0 ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  openMeasurementPopup(
+                                    requiredPoints.length > 0 ? requiredPoints : optionalPoints,
+                                    "preview",
+                                  )
+                                }
+                              >
+                                <Eye className="mr-2 size-4" />
+                                പ്രിവ്യൂ (Preview)
+                              </Button>
+                            ) : null}
+                          </div>
                         </div>
 
                         {requiredPoints.length > 0 ? (
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            {requiredPoints.map((pt) => (
-                              <div key={pt.id} className="space-y-1">
-                                <Label htmlFor={`pt-${pt.id}`} className="text-xs">
-                                  {pt.nameMl} ({pt.name})
-                                  <span className="ml-1 text-destructive">*</span>
-                                </Label>
-                                <Input
-                                  id={`pt-${pt.id}`}
-                                  value={measurementValues[pt.id] ?? ""}
-                                  onChange={(e) =>
-                                    setMeasurementValues((prev) => ({
-                                      ...prev,
-                                      [pt.id]: e.target.value,
-                                    }))
-                                  }
-                                  placeholder={`${unit} അളവ് നൽകുക`}
-                                />
-                                {pt.instructionMl || pt.instructionEn ? (
-                                  <p className="text-[11px] text-muted-foreground">
-                                    {pt.instructionMl || pt.instructionEn}
-                                  </p>
-                                ) : null}
-                              </div>
-                            ))}
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {requiredPoints.map((pt, idx) => {
+                              const value = (measurementValues[pt.id] ?? "").trim();
+                              return (
+                                <button
+                                  key={pt.id}
+                                  type="button"
+                                  onClick={() => openMeasurementPopup(requiredPoints, idx)}
+                                  className="flex items-center justify-between rounded-lg border bg-background px-3 py-2 text-left transition-colors hover:border-primary/60"
+                                >
+                                  <span className="text-xs font-medium text-foreground">
+                                    {idx + 1}. {pt.nameMl} ({pt.name})
+                                    <span className="ml-1 text-destructive">*</span>
+                                  </span>
+                                  <span
+                                    className={`text-xs ${
+                                      value
+                                        ? "font-semibold text-foreground"
+                                        : "text-muted-foreground"
+                                    }`}
+                                  >
+                                    {value ? `${value} ${unit}` : "നൽകുക (Enter)"}
+                                  </span>
+                                </button>
+                              );
+                            })}
                           </div>
                         ) : (
                           <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
@@ -778,30 +944,31 @@ function ExpertStitchingPage() {
                             </Button>
 
                             {showOptional ? (
-                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                {optionalPoints.map((pt) => (
-                                  <div key={pt.id} className="space-y-1">
-                                    <Label htmlFor={`pt-${pt.id}`} className="text-xs">
-                                      {pt.nameMl} ({pt.name})
-                                    </Label>
-                                    <Input
-                                      id={`pt-${pt.id}`}
-                                      value={measurementValues[pt.id] ?? ""}
-                                      onChange={(e) =>
-                                        setMeasurementValues((prev) => ({
-                                          ...prev,
-                                          [pt.id]: e.target.value,
-                                        }))
-                                      }
-                                      placeholder={`${unit} അളവ് നൽകുക`}
-                                    />
-                                    {pt.instructionMl || pt.instructionEn ? (
-                                      <p className="text-[11px] text-muted-foreground">
-                                        {pt.instructionMl || pt.instructionEn}
-                                      </p>
-                                    ) : null}
-                                  </div>
-                                ))}
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                {optionalPoints.map((pt, idx) => {
+                                  const value = (measurementValues[pt.id] ?? "").trim();
+                                  return (
+                                    <button
+                                      key={pt.id}
+                                      type="button"
+                                      onClick={() => openMeasurementPopup(optionalPoints, idx)}
+                                      className="flex items-center justify-between rounded-lg border bg-background px-3 py-2 text-left transition-colors hover:border-primary/60"
+                                    >
+                                      <span className="text-xs font-medium text-foreground">
+                                        {pt.nameMl} ({pt.name})
+                                      </span>
+                                      <span
+                                        className={`text-xs ${
+                                          value
+                                            ? "font-semibold text-foreground"
+                                            : "text-muted-foreground"
+                                        }`}
+                                      >
+                                        {value ? `${value} ${unit}` : "ഐച്ഛികം (Optional)"}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
                               </div>
                             ) : null}
                           </div>
@@ -810,8 +977,7 @@ function ExpertStitchingPage() {
                     )
                   ) : null}
 
-
-                  {/* Step 8: Notes */}
+                  {/* Notes */}
                   <div className="space-y-1.5">
                     <Label htmlFor="meas-notes">കുറിപ്പുകൾ (Notes)</Label>
                     <Textarea
@@ -825,7 +991,7 @@ function ExpertStitchingPage() {
                 </div>
               )}
 
-              {/* Step 9: Stitching Price */}
+              {/* Stitching Price */}
               <div className="space-y-1.5">
                 <Label htmlFor="stitching-price">തയ്യൽ നിരക്ക് (₹ Stitching Price)</Label>
                 <Input
@@ -838,7 +1004,6 @@ function ExpertStitchingPage() {
                 />
               </div>
 
-              {/* Step 10 & 11: Save & Complete */}
               <Button
                 className="w-full"
                 disabled={savingMeasurement || loadingOptions}
@@ -847,6 +1012,193 @@ function ExpertStitchingPage() {
                 {savingMeasurement ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
                 സേവ് ചെയ്ത് പൂർത്തിയാക്കുക (Save &amp; Complete)
               </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* One-by-One Measurement Popup + Final Preview */}
+      <Dialog open={popupOpen} onOpenChange={setPopupOpen}>
+        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {isPreviewStep
+                ? "അന്തിമ പ്രിവ്യൂ (Final Preview)"
+                : `അളവ് ${popupStep + 1} / ${popupPoints.length} · ${currentPopupPoint?.nameMl ?? ""}`}
+            </DialogTitle>
+          </DialogHeader>
+
+          {!isPreviewStep && currentPopupPoint ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-base font-semibold text-foreground">
+                    {currentPopupPoint.nameMl} ({currentPopupPoint.name})
+                  </p>
+                  <p className="text-xs text-muted-foreground">{currentPopupPoint.bodyArea}</p>
+                </div>
+                <Badge variant={currentPopupPoint.required ? "default" : "outline"}>
+                  {currentPopupPoint.required
+                    ? "നിർബന്ധം (Required)"
+                    : "ഐച്ഛികം (Optional)"}
+                </Badge>
+              </div>
+
+              {/* Reference Image */}
+              <div className="overflow-hidden rounded-xl border bg-muted">
+                {currentPopupPoint.referenceImage ? (
+                  <img
+                    src={currentPopupPoint.referenceImage}
+                    alt={`${currentPopupPoint.nameMl} (${currentPopupPoint.name})`}
+                    className="max-h-72 w-full object-contain"
+                  />
+                ) : (
+                  <div className="flex h-44 items-center justify-center p-4 text-center text-xs text-muted-foreground">
+                    റഫറൻസ് ചിത്രം ലഭ്യമല്ല (No reference image available)
+                  </div>
+                )}
+              </div>
+
+              {currentPopupPoint.videoUrl ? (
+                <a
+                  href={currentPopupPoint.videoUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline"
+                >
+                  <PlayCircle className="size-4" />
+                  വീഡിയോ നിർദേശം കാണുക (Watch Reference Video)
+                </a>
+              ) : null}
+
+              {currentPopupPoint.instructionMl || currentPopupPoint.instructionEn ? (
+                <div className="space-y-1 rounded-lg border bg-muted/40 p-3 text-xs">
+                  {currentPopupPoint.instructionMl ? (
+                    <p className="text-foreground">{currentPopupPoint.instructionMl}</p>
+                  ) : null}
+                  {currentPopupPoint.instructionEn ? (
+                    <p className="text-muted-foreground">{currentPopupPoint.instructionEn}</p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <div className="space-y-1.5">
+                <Label htmlFor={`popup-pt-${currentPopupPoint.id}`}>
+                  അളവ് ({unit.toUpperCase()})
+                  {currentPopupPoint.required ? (
+                    <span className="ml-1 text-destructive">*</span>
+                  ) : null}
+                </Label>
+                <Input
+                  id={`popup-pt-${currentPopupPoint.id}`}
+                  autoFocus
+                  value={measurementValues[currentPopupPoint.id] ?? ""}
+                  onChange={(e) =>
+                    setMeasurementValues((prev) => ({
+                      ...prev,
+                      [currentPopupPoint.id]: e.target.value,
+                    }))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handlePopupNext();
+                    }
+                  }}
+                  placeholder={`${unit} അളവ് നൽകുക (Enter value in ${unit})`}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handlePopupBack}
+                  disabled={popupStep === 0}
+                >
+                  <ChevronLeft className="mr-1 size-4" />
+                  മുമ്പത്തെ (Back)
+                </Button>
+
+                <Button type="button" onClick={handlePopupNext}>
+                  {popupStep === popupPoints.length - 1
+                    ? "പ്രിവ്യൂ കാണുക (Final Preview)"
+                    : "അടുത്തത് (Next)"}
+                  <ChevronRight className="ml-1 size-4" />
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-xs text-muted-foreground">
+                എല്ലാ അളവുകളും പരിശോധിക്കുക. മാറ്റം വേണമെങ്കിൽ തിരുത്തുക (Edit) ബട്ടൺ അമർത്തുക.
+              </p>
+
+              <div className="space-y-2">
+                {popupPoints.map((pt, idx) => {
+                  const val = (measurementValues[pt.id] ?? "").trim();
+                  return (
+                    <div
+                      key={pt.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border bg-background px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {pt.nameMl} ({pt.name})
+                          {pt.required ? <span className="ml-1 text-destructive">*</span> : null}
+                        </p>
+                        <p
+                          className={`text-xs ${
+                            val ? "font-semibold text-foreground" : "text-destructive"
+                          }`}
+                        >
+                          {val ? `${val} ${unit}` : "നൽകിയിട്ടില്ല (Missing)"}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setPopupStep(idx)}
+                      >
+                        <Pencil className="mr-1 size-3.5" />
+                        തിരുത്തുക (Edit)
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {optionalPoints.length > 0 && popupPoints === requiredPoints ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed p-3">
+                  <p className="text-xs text-muted-foreground">
+                    ഐച്ഛിക അളവുകൾ (Optional): {filledOptionalCount}/{optionalPoints.length}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openMeasurementPopup(optionalPoints, 0)}
+                  >
+                    ഐച്ഛിക അളവുകൾ ചേർക്കുക (Add Optional)
+                  </Button>
+                </div>
+              ) : null}
+
+              <div className="flex items-center justify-between gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setPopupStep(Math.max(popupPoints.length - 1, 0))}
+                >
+                  <ChevronLeft className="mr-1 size-4" />
+                  തിരികെ (Back)
+                </Button>
+                <Button type="button" onClick={() => setPopupOpen(false)}>
+                  <CheckCircle2 className="mr-2 size-4" />
+                  സ്ഥിരീകരിക്കുക (Confirm)
+                </Button>
+              </div>
             </div>
           )}
         </DialogContent>
