@@ -1024,6 +1024,57 @@ export type Database = {
           },
         ]
       }
+      staff_notifications: {
+        Row: {
+          body_en: string
+          body_ml: string
+          booking_id: string | null
+          created_at: string
+          id: string
+          metadata: NonNullable<Json>
+          read_at: string | null
+          recipient_user_id: string
+          title_en: string
+          title_ml: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          body_en: string
+          body_ml: string
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          read_at?: string | null
+          recipient_user_id: string
+          title_en: string
+          title_ml: string
+          type: string
+        }
+        Update: {
+          body_en?: string
+          body_ml?: string
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          read_at?: string | null
+          recipient_user_id?: string
+          title_en?: string
+          title_ml?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_notifications_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "stitching_bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stitching_booking_status_history: {
         Row: {
           booking_id: string
@@ -1544,6 +1595,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_available_stitching_booking: {
+        Args: { p_booking_id: string }
+        Returns: Json
+      }
       create_customer_order: {
         Args: {
           _delivery_address: string
@@ -1594,6 +1649,14 @@ export type Database = {
         Returns: boolean
       }
       is_admin_user: { Args: { _user_id: string }; Returns: boolean }
+      is_assigned_expert_for_customer: {
+        Args: { p_customer_id: string; p_expert_id: string }
+        Returns: boolean
+      }
+      notify_panchayath_experts_of_booking: {
+        Args: { p_booking_id: string }
+        Returns: number
+      }
       place_customer_order: {
         Args: {
           _customer_id: string
