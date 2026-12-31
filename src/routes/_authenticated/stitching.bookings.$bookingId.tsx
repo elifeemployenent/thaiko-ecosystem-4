@@ -327,18 +327,29 @@ function StaffStitchingBookingDetailPage() {
   const point = booking.collectionPointSnapshot;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <Button asChild variant="ghost" size="sm" className="-ml-2">
             <Link to="/stitching/bookings">
               <ArrowLeft className="mr-2 size-4" />
               ബുക്കിംഗ് ക്യൂ (Back to Queue)
             </Link>
-                    <Button variant="outline" size="sm" onClick={() => void loadDetail()} disabled={loading}>
+          </Button>
+          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold text-foreground">
+            {booking.bookingNumber}
+            <Badge variant={booking.status === "cancelled" ? "destructive" : "secondary"}>
+              {statusLabel(booking.status)}
+            </Badge>
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            സൃഷ്ടിച്ചത് (Created): {formatDateTime(booking.createdAt)}
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => void loadDetail()} disabled={loading}>
           <RefreshCw className={`mr-2 size-4 ${loading ? "animate-spin" : ""}`} />
           പുതുക്കുക (Refresh)
         </Button>
+      </div>
 
           </Button>
           <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold text-foreground">
