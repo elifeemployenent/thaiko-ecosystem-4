@@ -512,6 +512,80 @@ function StaffStitchingBookingDetailPage() {
         </Card>
       </div>
 
+      {/* Expert Measurement Details */}
+      <Card className="rounded-2xl">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Ruler className="size-5 text-primary" />
+            അളവ് വിവരങ്ങൾ (Measurement Details)
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {!booking.measurement ? (
+            <p className="text-sm text-muted-foreground">
+              അളവുകൾ ഇതുവരെ രേഖപ്പെടുത്തിയിട്ടില്ല (No measurements recorded yet).
+            </p>
+          ) : (
+            <div className="space-y-4 text-sm">
+              <div className="grid gap-2 rounded-xl border bg-muted/40 p-3 sm:grid-cols-2 lg:grid-cols-4">
+                <p>
+                  <span className="text-muted-foreground">എക്സ്പെർട്ട് (Expert):</span>{" "}
+                  <span className="font-medium">
+                    {booking.measurement.measuredByName ?? booking.assignedExpertName ?? "—"}
+                  </span>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">നില (Status):</span>{" "}
+                  <Badge variant="secondary">{booking.measurement.status}</Badge>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">യൂണിറ്റ് (Unit):</span>{" "}
+                  <span className="font-medium">{booking.measurement.unit}</span>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">പോയിന്റുകൾ (Points):</span>{" "}
+                  <span className="font-medium">{booking.measurement.values.length}</span>
+                </p>
+                {booking.measurement.measuredAt ? (
+                  <p className="sm:col-span-2 lg:col-span-4 text-xs text-muted-foreground">
+                    അളന്ന സമയം (Measured At): {formatDateTime(booking.measurement.measuredAt)}
+                  </p>
+                ) : null}
+              </div>
+
+              {booking.measurement.values.length === 0 ? (
+                <p className="text-muted-foreground">അളവ് മൂല്യങ്ങൾ ഇല്ല (No values recorded).</p>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+                  {booking.measurement.values.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between rounded-xl border px-3 py-2"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <p className="truncate font-medium text-foreground">{item.nameMl}</p>
+                        <p className="truncate text-xs text-muted-foreground">{item.nameEn}</p>
+                      </div>
+                      <span className="shrink-0 font-semibold text-foreground">
+                        {item.value} {item.unit}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {booking.measurement.notes ? (
+                <p className="text-muted-foreground">
+                  <span className="font-medium text-foreground">കുറിപ്പുകൾ (Notes):</span>{" "}
+                  {booking.measurement.notes}
+                </p>
+              ) : null}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      
       {/* Status Update */}
       <Card className="rounded-2xl">
         <CardHeader>
