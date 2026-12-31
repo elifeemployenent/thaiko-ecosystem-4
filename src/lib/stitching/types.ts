@@ -613,3 +613,11 @@ export const revokeWorkSchema = z.object({
     .min(5, "കാരണം കുറഞ്ഞത് 5 അക്ഷരങ്ങളായിരിക്കണം (Enter a reason of at least 5 characters)")
     .max(500),
 });
+export interface ExpertModelSummary {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  publishedVersion: number;
+}
+
