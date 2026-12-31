@@ -613,15 +613,60 @@ function ExpertStitchingPage() {
                         </Button>
                       ) : null}
 
+                                            {b.modelId && b.measurementId ? (
+                        <Button
+                          size="sm"
+                          variant={b.cuttingVerifiedAt ? "outline" : "default"}
+                          onClick={() => setCuttingBooking(b)}
+                        >
+                          <Eye className="mr-2 size-4" />
+                          {b.cuttingVerifiedAt
+                            ? "കട്ടിംഗ് ഡ്രോയിംഗ് (Verified)"
+                            : "കട്ടിംഗ് &amp; പരിശോധന (Verify Drawing)"}
+                        </Button>
+                      ) : null}
+
                       {b.status === "measurement_completed" || b.status === "tailor_assigned" ? (
                         <Button
                           size="sm"
                           variant="outline"
+                          disabled={!b.cuttingVerifiedAt}
+                          title={
+                            b.cuttingVerifiedAt
+                              ? undefined
+                              : "ആദ്യം കട്ടിംഗ് ഡ്രോയിംഗ് അംഗീകരിക്കുക (Verify drawing first)"
+                          }
                           onClick={() => void openTailorDialog(b)}
                         >
                           <Scissors className="mr-2 size-4" />
                           ടെയ്‌ലറെ നിയോഗിക്കുക (Assign Tailor)
                         </Button>
+                      ) : null}
+
+                      {![
+                        "cutting",
+                        "stitching",
+                        "in_progress",
+                        "quality_check",
+                        "ready_for_delivery",
+                        "delivered",
+                        "completed",
+                        "cancelled",
+                      ].includes(b.status) ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => {
+                            setRevokeBooking(b);
+                            setRevokeReason("");
+                          }}
+                        >
+                          <RotateCcw className="mr-2 size-4" />
+                          പിൻവലിക്കുക (Revoke)
+                        </Button>
+                      ) : null}
+
                       ) : null}
 
                       <Button asChild size="sm" variant="ghost">
