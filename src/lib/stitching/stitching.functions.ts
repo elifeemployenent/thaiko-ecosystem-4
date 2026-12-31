@@ -1417,6 +1417,257 @@ export const getExpertBookingOptions = createServerFn({ method: "GET" })
           error: "അനുമതിയില്ല (Forbidden)",
         };
       }
+function isJsonRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readExpertMeasurementPoints(raw: unknown): ExpertMeasurementPoint[] {
+  if (!isJsonRecord(raw) || !Array.isArray(raw["measurements"])) return [];
+  const points: ExpertMeasurementPoint[] = [];
+  for (const item of raw["measurements"]) {
+    if (!isJsonRecord(item)) continue;
+    if (
+      typeof item["id"] !== "string" ||
+      typeof item["name"] !== "string" ||
+      typeof item["nameMl"] !== "string" ||
+      typeof item["bodyArea"] !== "string" ||
+      (item["unit"] !== "inch" && item["unit"] !== "cm") ||
+      typeof item["required"] !== "boolean"
+    ) {
+      continue;
+    }
+    points.push({
+      id: item["id"],
+      name: item["name"],
+      nameMl: item["nameMl"],
+      bodyArea: item["bodyArea"],
+      unit: item["unit"],
+      required: item["required"],
+      instructionEn: typeof item["instructionEn"] === "string" ? item["instructionEn"] : "",
+      instructionMl: typeof item["instructionMl"] === "string" ? item["instructionMl"] : "",
+    });
+  }
+  return points;
+}
+
+/** Load published models (with measurement points) + customer measurements */
+export const getExpertBookingOptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ customerId: z.string().uuid() }).parse(input))
+  .handler(
+    async ({
+      context,
+      data,
+    }): Promise<{ ok: boolean; options: ExpertBookingOptions; error?: string }> => {
+      const roles = await getCallerRoles(context.supabase, context.userId);
+      if (!canManageStitching(roles) && !roles.includes("measurement_expert")) {
+        return {
+          ok: false,
+          options: { models: [], measurements: [] },
+          error: "അനുമതിയില്ല (Forbidden)",
+        };
+      }
+
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const [modelsRes, measRes] = await Promise.all([
+        supabaseAdmin
+          .from("garment_models")
+          .select("id, code, name, published_version, data")
+          .eq("status", "published")
+          .order("name", { ascending: true }),
+        supabaseAdmin
+          .from("customer_measurements")
+          .select("id, model_id, model_version, unit, status, measured_at, values, notes")
+          .eq("customer_id", data.customerId)
+          .order("measured_at", { ascending: false }),
+      ]);
+
+      return {
+        ok: true,
+        options: {
+          models: (modelsRes.data ?? []).map((m) => ({
+            id: m.id,
+            code: m.code,
+            name: m.name,
+            publishedVersion: m.published_version ?? 1,
+            measurementPoints: readExpertMeasurementPoints(m.data),
+          })),
+          measurements: (measRes.data ?? []).map((m) => ({
+            id: m.id,
+            modelId: m.model_id,
+            modelVersion: m.model_version,
+            unit: m.unit,
+            status: m.status,
+            measuredAt: m.measured_at,
+            values: isJsonRecord(m.values) ? m.values : {},
+            notes: m.notes ?? null,
+          })),
+        },
+      };
+    },
+  );
+
+/** Assigned Measurement Expert uses existing OR saves new measurement and completes booking */
+export const completeExpertMeasurement = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => completeExpertMeasurementSchema.parse(input))
+  .handler(
+    async ({
+      context,
+      data,
+    }): Promise<{ ok: boolean; measurementId?: string; error?: string }> => {
+      const roles = await getCallerRoles(context.supabase, context.userId);
+      const isAdmin = canManageStitching(roles);
+      const isExpert = roles.includes("measurement_expert");
+      if (!isAdmin && !isExpert) {
+        return { ok: false, error: "അനുമതിയില്ല (Forbidden)" };
+      }
+
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: booking } = await supabaseAdmin
+        .from("stitching_bookings")
+        .select(
+          "id, customer_id, status, assigned_measurement_expert_id, collection_charge, additional_charges",
+        )
+        .eq("id", data.bookingId)
+        .maybeSingle();
+
+      if (!booking) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+      if (!booking.customer_id) {
+        return { ok: false, error: "കസ്റ്റമർ വിവരം ലഭ്യമല്ല (Customer missing)" };
+      }
+      if (!isAdmin && booking.assigned_measurement_expert_id !== context.userId) {
+        return { ok: false, error: "ഈ ബുക്കിംഗ് നിങ്ങൾക്ക് നിയോഗിച്ചിട്ടില്ല (Not assigned to you)" };
+      }
+      if (!canTransitionStitchingStatus(booking.status, "measurement_completed")) {
+        return {
+          ok: false,
+          error: "ആദ്യം അഭ്യർത്ഥന സ്വീകരിക്കുക (Accept the request before completing measurement)",
+        };
+      }
+
+      let finalModelId = data.modelId;
+      let finalModelVersion = data.modelVersion;
+      let finalMeasurementId = "";
+
+      if (data.mode === "existing") {
+        const { data: existingMeas } = await supabaseAdmin
+          .from("customer_measurements")
+          .select("id, customer_id, model_id, model_version")
+          .eq("id", data.measurementId)
+          .maybeSingle();
+
+        if (!existingMeas || existingMeas.customer_id !== booking.customer_id) {
+          return {
+            ok: false,
+            error: "തിരഞ്ഞെടുത്ത അളവ് ഈ ഉപഭോക്താവിന്റേതല്ല (Measurement does not belong to customer)",
+          };
+        }
+
+        finalMeasurementId = existingMeas.id;
+        finalModelId = existingMeas.model_id;
+        finalModelVersion = existingMeas.model_version;
+      } else {
+        const { data: model } = await supabaseAdmin
+          .from("garment_models")
+          .select("id, published_version, status, data")
+          .eq("id", data.modelId)
+          .maybeSingle();
+
+        if (!model || model.status !== "published") {
+          return { ok: false, error: "സാധുവായ Published മോഡൽ തിരഞ്ഞെടുക്കുക (Select a published model)" };
+        }
+
+        const points = readExpertMeasurementPoints(model.data);
+        const cleanedValues: Record<string, string> = {};
+        for (const p of points) {
+          const val = (data.values[p.id] ?? "").trim();
+          if (p.required && !val) {
+            return {
+              ok: false,
+              error: `ആവശ്യമായ അളവ് നൽകുക: ${p.nameMl} (${p.name})`,
+            };
+          }
+          if (val) {
+            cleanedValues[p.id] = val;
+          }
+        }
+
+        // Preserve any extra keys submitted
+        for (const [k, v] of Object.entries(data.values)) {
+          const trimmed = v.trim();
+          if (trimmed && !(k in cleanedValues)) {
+            cleanedValues[k] = trimmed;
+          }
+        }
+
+        const now = new Date().toISOString();
+        const { data: insertedMeas, error: insertError } = await supabaseAdmin
+          .from("customer_measurements")
+          .insert({
+            customer_id: booking.customer_id,
+            model_id: model.id,
+            model_version: model.published_version ?? data.modelVersion,
+            unit: data.unit,
+            values: cleanedValues as never,
+            notes: data.notes?.trim() || null,
+            status: "approved",
+            measured_by: context.userId,
+            measured_at: now,
+            approved_by: context.userId,
+            approved_at: now,
+            created_at: now,
+            updated_at: now,
+          })
+          .select("id")
+          .single();
+
+        if (insertError || !insertedMeas) {
+          return {
+            ok: false,
+            error: "പുതിയ അളവ് കസ്റ്റമർ പ്രൊഫൈലിൽ സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല (Could not save measurement)",
+          };
+        }
+
+        finalMeasurementId = insertedMeas.id;
+        finalModelId = model.id;
+        finalModelVersion = model.published_version ?? data.modelVersion;
+      }
+
+      const totalAmount =
+        Number(data.stitchingPrice) +
+        Number(booking.collection_charge ?? 0) +
+        Number(booking.additional_charges ?? 0);
+
+      const { error } = await supabaseAdmin
+        .from("stitching_bookings")
+        .update({
+          model_id: finalModelId,
+          model_version: finalModelVersion,
+          measurement_id: finalMeasurementId,
+          stitching_price: data.stitchingPrice,
+          total_amount: totalAmount,
+          status: "measurement_completed",
+        } as never)
+        .eq("id", data.bookingId);
+
+      if (error) {
+        return { ok: false, error: "അളവ് വിവരങ്ങൾ സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല (Could not save measurement)" };
+      }
+
+      await supabaseAdmin.from("stitching_booking_status_history").insert({
+        booking_id: data.bookingId,
+        from_status: booking.status,
+        to_status: "measurement_completed",
+        changed_by_staff_id: context.userId,
+        note:
+          data.note ??
+          `Measurement completed (${data.mode}): ${finalModelId} (v${finalModelVersion}), ₹${data.stitchingPrice}`,
+      });
+
+      return { ok: true, measurementId: finalMeasurementId };
+    },
+  );
 
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const [modelsRes, measRes] = await Promise.all([
