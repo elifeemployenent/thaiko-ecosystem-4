@@ -1653,41 +1653,7 @@ export const completeExpertMeasurement = createServerFn({ method: "POST" })
     },
   );
 
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const [modelsRes, measRes] = await Promise.all([
-        supabaseAdmin
-          .from("garment_models")
-          .select("id, code, name, published_version")
-          .eq("status", "published")
-          .order("name", { ascending: true }),
-        supabaseAdmin
-          .from("customer_measurements")
-          .select("id, model_id, model_version, unit, status, measured_at")
-          .eq("customer_id", data.customerId)
-          .order("measured_at", { ascending: false }),
-      ]);
-
-      return {
-        ok: true,
-        options: {
-          models: (modelsRes.data ?? []).map((m) => ({
-            id: m.id,
-            code: m.code,
-            name: m.name,
-            publishedVersion: m.published_version ?? 1,
-          })),
-          measurements: (measRes.data ?? []).map((m) => ({
-            id: m.id,
-            modelId: m.model_id,
-            modelVersion: m.model_version,
-            unit: m.unit,
-            status: m.status,
-            measuredAt: m.measured_at,
-          })),
-        },
-      };
-    },
-  );
+    
 
 /** Assigned Measurement Expert links model + measurement and sets stitching price */
 export const completeExpertMeasurement = createServerFn({ method: "POST" })
