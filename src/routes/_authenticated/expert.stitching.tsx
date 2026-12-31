@@ -114,6 +114,8 @@ function ExpertStitchingPage() {
     } finally {
       setLoading(false);
     }
+          setAvailable(res.available ?? []);
+
   }
 
   useEffect(() => {
