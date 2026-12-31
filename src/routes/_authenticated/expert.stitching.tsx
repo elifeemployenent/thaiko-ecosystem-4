@@ -1,22 +1,27 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 
 import {
+  Briefcase,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Clock,
   Eye,
+  Inbox,
+  Layers,
   Loader2,
-  Pencil, 
+  Pencil,
   PlayCircle,
   RefreshCw,
   RotateCcw,
   Ruler,
   Scissors,
 } from "lucide-react";
+
 import { BookingCuttingDialog } from "@/components/stitching/booking-cutting-dialog";
 import {
   acceptExpertBooking,
