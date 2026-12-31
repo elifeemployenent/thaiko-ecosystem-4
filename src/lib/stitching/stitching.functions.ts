@@ -1199,20 +1199,28 @@ export const assignMeasurementExpert = createServerFn({ method: "POST" })
   });
 
 /** List bookings for the Measurement Expert dashboard (strictly scoped by panchayath for experts) */
+/** List bookings for the Measurement Expert dashboard (strictly scoped by panchayath for experts) */
 export const listExpertBookings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(
     async ({
       context,
-    }): Promise<{ ok: boolean; bookings: StitchingBookingView[]; error?: string }> => {
+    }): Promise<{
+      ok: boolean;
+      bookings: StitchingBookingView[];
+      available: StitchingBookingView[];
+      error?: string;
+    }> => {
       const roles = await getCallerRoles(context.supabase, context.userId);
       const isAdmin = canManageStitching(roles);
       const isExpert = roles.includes("measurement_expert");
       if (!isAdmin && !isExpert) {
-        return { ok: false, bookings: [], error: "അനുമതിയില്ല (Forbidden)" };
+        return { ok: false, bookings: [], available: [], error: "അനുമതിയില്ല (Forbidden)" };
       }
 
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+      // 1) Assigned / accepted bookings
       let query = supabaseAdmin
         .from("stitching_bookings")
         .select(BOOKING_SELECT)
@@ -1227,15 +1235,62 @@ export const listExpertBookings = createServerFn({ method: "GET" })
 
       const { data: rows, error } = await query;
       if (error || !rows) {
-        return { ok: false, bookings: [], error: "വിവരങ്ങൾ ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല (Failed to load)" };
+        return {
+          ok: false,
+          bookings: [],
+          available: [],
+          error: "വിവരങ്ങൾ ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല (Failed to load)",
+        };
       }
 
       const enriched = await enrichBookings(rows as unknown as Array<Record<string, unknown>>);
-      return { ok: true, bookings: enriched };
+
+      // 2) Available unassigned pending bookings in the same panchayath (PII stripped)
+      let expertPanchayathId: string | null = null;
+      if (!isAdmin) {
+        const { data: profile } = await supabaseAdmin
+          .from("profiles")
+          .select("panchayath_id")
+          .eq("id", context.userId)
+          .maybeSingle();
+        expertPanchayathId = profile?.panchayath_id ?? null;
+      }
+
+      let available: StitchingBookingView[] = [];
+      if (isAdmin || expertPanchayathId) {
+        let availQuery = supabaseAdmin
+          .from("stitching_bookings")
+          .select(BOOKING_SELECT)
+          .eq("status", "pending")
+          .is("assigned_measurement_expert_id", null)
+          .order("created_at", { ascending: false })
+          .limit(50);
+
+        if (!isAdmin && expertPanchayathId) {
+          availQuery = availQuery.eq("panchayath_id", expertPanchayathId);
+        }
+
+        const { data: availRows, error: availErr } = await availQuery;
+        if (!availErr && availRows) {
+          const availEnriched = await enrichBookings(
+            availRows as unknown as Array<Record<string, unknown>>,
+          );
+          available = availEnriched.map((b) => ({
+            ...b,
+            customerId: null,
+            customerName: null,
+            customerPhone: null,
+            pickupAddressSnapshot: null,
+            customerNotes: null,
+          }));
+        }
+      }
+
+      return { ok: true, bookings: enriched, available };
     },
   );
 
-/** Assigned Measurement Expert accepts a measurement request */
+/** Assigned Measurement Expert accepts a measurement request (or claims a pending same-panchayath booking) */
 export const acceptExpertBooking = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => acceptExpertBookingSchema.parse(input))
@@ -1250,11 +1305,66 @@ export const acceptExpertBooking = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: booking } = await supabaseAdmin
       .from("stitching_bookings")
-      .select("id, status, assigned_measurement_expert_id")
+      .select("id, status, panchayath_id, assigned_measurement_expert_id")
       .eq("id", data.bookingId)
       .maybeSingle();
 
     if (!booking) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+
+    const nowIso = new Date().toISOString();
+
+    // Case A: Claiming an unassigned pending booking from the same panchayath
+    if (booking.status === "pending" && !booking.assigned_measurement_expert_id) {
+      if (!isAdmin) {
+        const { data: profile } = await supabaseAdmin
+          .from("profiles")
+          .select("panchayath_id")
+          .eq("id", context.userId)
+          .maybeSingle();
+
+        if (!profile?.panchayath_id || profile.panchayath_id !== booking.panchayath_id) {
+          return {
+            ok: false,
+            error: "ഈ പഞ്ചായത്തിലെ ബുക്കിംഗ് സ്വീകരിക്കാൻ അനുമതിയില്ല (Different panchayath)",
+          };
+        }
+      }
+
+      const { data: claimed, error: claimErr } = await supabaseAdmin
+        .from("stitching_bookings")
+        .update({
+          assigned_measurement_expert_id: context.userId,
+          measurement_expert_accepted_at: nowIso,
+          status: "measurement_in_progress",
+        } as never)
+        .eq("id", data.bookingId)
+        .eq("status", "pending")
+        .is("assigned_measurement_expert_id", null)
+        .select("id")
+        .maybeSingle();
+
+      if (claimErr) {
+        return { ok: false, error: "സ്വീകരിക്കാൻ കഴിഞ്ഞില്ല (Could not accept booking)" };
+      }
+      if (!claimed) {
+        return {
+          ok: false,
+          error: "ഈ ബുക്കിംഗ് മറ്റൊരു എക്സ്പെർട്ട് ഇതിനകം സ്വീകരിച്ചു (Already accepted by another expert)",
+        };
+      }
+
+      await supabaseAdmin.from("stitching_booking_status_history").insert({
+        booking_id: data.bookingId,
+        from_status: "pending",
+        to_status: "measurement_in_progress",
+        changed_by_staff_id: context.userId,
+        note: "Measurement expert accepted pending booking",
+      });
+
+      return { ok: true };
+    }
+
+    // Case B: Accepting an already-assigned booking
     if (!isAdmin && booking.assigned_measurement_expert_id !== context.userId) {
       return { ok: false, error: "ഈ ബുക്കിംഗ് നിങ്ങൾക്ക് നിയോഗിച്ചിട്ടില്ല (Not assigned to you)" };
     }
@@ -1265,7 +1375,7 @@ export const acceptExpertBooking = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin
       .from("stitching_bookings")
       .update({
-        measurement_expert_accepted_at: new Date().toISOString(),
+        measurement_expert_accepted_at: nowIso,
         status: "measurement_in_progress",
       } as never)
       .eq("id", data.bookingId);
@@ -1273,6 +1383,17 @@ export const acceptExpertBooking = createServerFn({ method: "POST" })
     if (error) {
       return { ok: false, error: "സ്വീകരിക്കാൻ കഴിഞ്ഞില്ല (Could not accept booking)" };
     }
+
+    await supabaseAdmin.from("stitching_booking_status_history").insert({
+      booking_id: data.bookingId,
+      from_status: booking.status,
+      to_status: "measurement_in_progress",
+      changed_by_staff_id: context.userId,
+      note: "Measurement expert accepted the request",
+    });
+
+    return { ok: true };
+  });
 
     await supabaseAdmin.from("stitching_booking_status_history").insert({
       booking_id: data.bookingId,
