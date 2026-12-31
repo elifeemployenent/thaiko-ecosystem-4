@@ -8,7 +8,7 @@ import {
   canTransitionStitchingStatus,  
   createStitchingBookingSchema,
   recordFabricReceiptSchema, 
-  updateStitchingStatusSchema,
+  updateStitchingStatusSchema, 
   upsertCollectionPointSchema,
   upsertPricingSchema,
 
