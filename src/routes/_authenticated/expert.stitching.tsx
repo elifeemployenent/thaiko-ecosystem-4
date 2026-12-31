@@ -135,6 +135,7 @@ function ExpertStitchingPage() {
   const completeFn = useServerFn(completeExpertMeasurement);
   const staffFn = useServerFn(listPanchayathStaff);
   const assignTailorFn = useServerFn(assignTailor);
+  const revokeFn = useServerFn(revokeExpertBooking);
 
   const [loading, setLoading] = useState(true);
   const [bookings, setBookings] = useState<StitchingBookingView[]>([]);
