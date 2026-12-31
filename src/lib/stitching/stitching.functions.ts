@@ -42,7 +42,7 @@ import {
   verifyBookingDrawingSchema,
   type BookingCuttingData,
   type BookingCuttingLayoutConfig,
-
+ExpertModelSummary,
   
 } from "@/lib/stitching/types";
 
