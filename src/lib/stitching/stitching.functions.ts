@@ -1394,7 +1394,8 @@ export const acceptExpertBooking = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: booking } = await supabaseAdmin
       .from("stitching_bookings")
-      .select("id, status, panchayath_id, assigned_measurement_expert_id")
+            .select("id, status, panchayath_id, assigned_measurement_expert_id, cutting_verified_at")
+
       .eq("id", data.bookingId)
       .maybeSingle();
 
