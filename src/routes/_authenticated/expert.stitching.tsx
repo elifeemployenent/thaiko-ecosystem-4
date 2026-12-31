@@ -17,6 +17,16 @@ import {
   Ruler,
   Scissors,
 } from "lucide-react";
+import { BookingCuttingDialog } from "@/components/stitching/booking-cutting-dialog";
+import {
+  acceptExpertBooking,
+  assignTailor,
+  completeExpertMeasurement,
+  getExpertBookingOptions,
+  listExpertBookings,
+  listPanchayathStaff,
+  revokeExpertBooking,
+} from "@/lib/stitching/stitching.functions";
 
 
 import { toast } from "sonner";
