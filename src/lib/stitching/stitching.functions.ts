@@ -1655,71 +1655,7 @@ export const completeExpertMeasurement = createServerFn({ method: "POST" })
 
     
 
-/** Assigned Measurement Expert links model + measurement and sets stitching price */
-export const completeExpertMeasurement = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => completeExpertMeasurementSchema.parse(input))
-  .handler(async ({ context, data }): Promise<{ ok: boolean; error?: string }> => {
-    const roles = await getCallerRoles(context.supabase, context.userId);
-    const isAdmin = canManageStitching(roles);
-    const isExpert = roles.includes("measurement_expert");
-    if (!isAdmin && !isExpert) {
-      return { ok: false, error: "അനുമതിയില്ല (Forbidden)" };
-    }
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: booking } = await supabaseAdmin
-      .from("stitching_bookings")
-      .select(
-        "id, status, assigned_measurement_expert_id, collection_charge, additional_charges",
-      )
-      .eq("id", data.bookingId)
-      .maybeSingle();
-
-    if (!booking) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
-    if (!isAdmin && booking.assigned_measurement_expert_id !== context.userId) {
-      return { ok: false, error: "ഈ ബുക്കിംഗ് നിങ്ങൾക്ക് നിയോഗിച്ചിട്ടില്ല (Not assigned to you)" };
-    }
-    if (!canTransitionStitchingStatus(booking.status, "measurement_completed")) {
-      return {
-        ok: false,
-        error: "ആദ്യം അഭ്യർത്ഥന സ്വീകരിക്കുക (Accept the request before completing measurement)",
-      };
-    }
-
-    const totalAmount =
-      Number(data.stitchingPrice) +
-      Number(booking.collection_charge ?? 0) +
-      Number(booking.additional_charges ?? 0);
-
-    const { error } = await supabaseAdmin
-      .from("stitching_bookings")
-      .update({
-        model_id: data.modelId,
-        model_version: data.modelVersion,
-        measurement_id: data.measurementId,
-        stitching_price: data.stitchingPrice,
-        total_amount: totalAmount,
-        status: "measurement_completed",
-      } as never)
-      .eq("id", data.bookingId);
-
-    if (error) {
-      return { ok: false, error: "അളവ് വിവരങ്ങൾ സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല (Could not save measurement)" };
-    }
-
-    await supabaseAdmin.from("stitching_booking_status_history").insert({
-      booking_id: data.bookingId,
-      from_status: booking.status,
-      to_status: "measurement_completed",
-      changed_by_staff_id: context.userId,
-      note:
-        data.note ??
-        `Measurement completed: ${data.modelId} (v${data.modelVersion}), ₹${data.stitchingPrice}`,
-    });
-
-    return { ok: true };
-  });
 
 /** Admin OR assigned Measurement Expert assigns a same-panchayath Tailor */
 export const assignTailor = createServerFn({ method: "POST" })
