@@ -360,12 +360,15 @@ function StaffStitchingBookingDetailPage() {
             <CardTitle className="text-base">ബുക്കിംഗ് വിവരങ്ങൾ (Booking Info)</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-                       <p>
+                             <p>
               <span className="text-muted-foreground">മോഡൽ (Model):</span>{" "}
               {booking.modelId ? (
                 <>
-                  <span className="font-medium">{booking.modelId}</span>
-                  {booking.modelVersion != null ? ` (v${booking.modelVersion})` : ""}
+                  <span className="font-medium">
+                    {booking.modelName ?? booking.modelId}
+                    {booking.modelCode ? ` (${booking.modelCode})` : ""}
+                  </span>
+                  {booking.modelVersion != null ? ` · v${booking.modelVersion}` : ""}
                 </>
               ) : (
                 <span className="font-medium text-muted-foreground">
@@ -373,6 +376,7 @@ function StaffStitchingBookingDetailPage() {
                 </span>
               )}
             </p>
+
 
             <p>
               <span className="text-muted-foreground">എണ്ണം (Quantity):</span> {booking.quantity}
