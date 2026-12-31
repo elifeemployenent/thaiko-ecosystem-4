@@ -86,6 +86,7 @@ function ExpertStitchingPage() {
   const [loading, setLoading] = useState(true);
   const [bookings, setBookings] = useState<StitchingBookingView[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [available, setAvailable] = useState<StitchingBookingView[]>([]);
 
   // Complete measurement dialog
   const [activeBooking, setActiveBooking] = useState<StitchingBookingView | null>(null);
