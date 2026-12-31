@@ -1962,4 +1962,435 @@ export const updateTailorJobStatus = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
+function normalizeCuttingVarKey(name: string): string {
+  return name
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .replace(/^(\d)/, "M_$1");
+}
+
+function readLayoutConfig(raw: unknown): BookingCuttingLayoutConfig | null {
+  if (!isJsonRecord(raw)) return null;
+  const outputUnit = raw["outputUnit"] === "cm" ? "cm" : "inch";
+  const fabricMode = raw["fabricMode"] === "folded" ? "folded" : "open";
+  const materialWidth = Number(raw["materialWidth"]);
+  const materialLength = Number(raw["materialLength"]);
+  const gap = Number(raw["gap"]);
+  if (
+    !Number.isFinite(materialWidth) ||
+    materialWidth <= 0 ||
+    !Number.isFinite(materialLength) ||
+    materialLength <= 0
+  ) {
+    return null;
+  }
+  return {
+    outputUnit,
+    fabricMode,
+    materialWidth,
+    materialLength,
+    gap: Number.isFinite(gap) && gap >= 0 ? gap : outputUnit === "cm" ? 0.65 : 0.25,
+    oneWayPrint: Boolean(raw["oneWayPrint"]),
+  };
+}
+
+/** Load measurement values + model Smart Cutting settings, pieces & drafting rules for Expert/Tailor/Admin */
+export const getBookingCuttingData = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ bookingId: z.string().uuid() }).parse(input))
+  .handler(
+    async ({
+      context,
+      data,
+    }): Promise<{ ok: boolean; cutting?: BookingCuttingData; error?: string }> => {
+      const roles = await getCallerRoles(context.supabase, context.userId);
+      const isAdmin = canManageStitching(roles);
+      const isExpert = roles.includes("measurement_expert");
+      const isTailor = roles.includes("tailor");
+      if (!isAdmin && !isExpert && !isTailor) {
+        return { ok: false, error: "അനുമതിയില്ല (Forbidden)" };
+      }
+
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: booking } = await supabaseAdmin
+        .from("stitching_bookings")
+        .select(
+          "id, booking_number, status, model_id, model_version, measurement_id, assigned_measurement_expert_id, assigned_tailor_id, cutting_verified_at, cutting_verified_by, cutting_verified_note, cutting_diagram_config",
+        )
+        .eq("id", data.bookingId)
+        .maybeSingle();
+
+      if (!booking) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+
+      const assignedExpert = booking.assigned_measurement_expert_id === context.userId;
+      const assignedTailor = booking.assigned_tailor_id === context.userId;
+      if (!isAdmin && !assignedExpert && !assignedTailor) {
+        return { ok: false, error: "ഈ ബുക്കിംഗ് കാണാൻ അനുമതിയില്ല (Not assigned to you)" };
+      }
+
+      if (!booking.model_id) {
+        return { ok: false, error: "ആദ്യം മോഡലും അളവും ചേർക്കുക (Complete model & measurement first)" };
+      }
+
+      const modelVersion = booking.model_version ?? 1;
+
+      const [modelRes, settingsRes, piecesRes, rulesRes, measRes] = await Promise.all([
+        supabaseAdmin
+          .from("garment_models")
+          .select("id, code, name, published_version, data")
+          .eq("id", booking.model_id)
+          .maybeSingle(),
+        supabaseAdmin
+          .from("garment_cutting_settings")
+          .select(
+            "model_id, fit_type, fabric_type, fabric_stretch, ease_unit, ease_config, front_back_distribution, shoulder_adjustment, armhole_adjustment, default_seam_allowance, default_hem_allowance, lining_config",
+          )
+          .eq("model_id", booking.model_id)
+          .maybeSingle(),
+        supabaseAdmin
+          .from("garment_pattern_pieces")
+          .select(
+            "id, model_id, code, name_en, name_ml, piece_type, cut_quantity, fabric_layer, fold_requirement, grainline, seam_allowance, hem_allowance, allowance_unit, drafting_rule_ref, diagram_config, notes, sort_order",
+          )
+          .eq("model_id", booking.model_id)
+          .order("sort_order", { ascending: true }),
+        supabaseAdmin
+          .from("garment_drafting_rules")
+          .select(
+            "id, model_id, model_version, piece_id, rule_key, name_en, name_ml, target_dimension, formula_expression, measurement_refs, derived_refs, unit, description_en, description_ml, sort_order, is_enabled",
+          )
+          .eq("model_id", booking.model_id)
+          .eq("model_version", modelVersion)
+          .order("sort_order", { ascending: true }),
+        booking.measurement_id
+          ? supabaseAdmin
+              .from("customer_measurements")
+              .select("id, unit, values, notes")
+              .eq("id", booking.measurement_id)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
+      ]);
+
+      const model = modelRes.data;
+      if (!model) return { ok: false, error: "മോഡൽ കണ്ടെത്താനായില്ല (Model not found)" };
+
+      const points = readExpertMeasurementPoints(model.data);
+      const pointById = new Map(points.map((p) => [p.id, p]));
+      const rawValues = measRes.data && isJsonRecord(measRes.data.values) ? measRes.data.values : {};
+      const measUnit: "inch" | "cm" = measRes.data?.unit === "cm" ? "cm" : "inch";
+
+      const measurementValues: Record<string, number> = {};
+      const measurementDisplay: BookingCuttingData["measurementDisplay"] = [];
+
+      for (const [k, rawVal] of Object.entries(rawValues)) {
+        const strVal = rawVal == null ? "" : String(rawVal).trim();
+        if (!strVal) continue;
+        const pt = pointById.get(k);
+        const varKey = normalizeCuttingVarKey(pt ? pt.name : k);
+        const num = Number(strVal);
+        if (varKey && Number.isFinite(num)) {
+          measurementValues[varKey] = num;
+        }
+        measurementDisplay.push({
+          key: k,
+          nameMl: pt ? pt.nameMl : k,
+          nameEn: pt ? pt.name : k,
+          value: strVal,
+          unit: measUnit,
+        });
+      }
+
+      const sRow = settingsRes.data;
+      const easeObj = sRow && isJsonRecord(sRow.ease_config) ? sRow.ease_config : {};
+      const distObj =
+        sRow && isJsonRecord(sRow.front_back_distribution) ? sRow.front_back_distribution : {};
+      const liningObj = sRow && isJsonRecord(sRow.lining_config) ? sRow.lining_config : {};
+
+      const easeConfig: Record<string, number> = {};
+      for (const key of ["bust", "waist", "hip", "sleeve"]) {
+        if (typeof easeObj[key] === "number") easeConfig[key] = easeObj[key];
+      }
+      const frontBackDistribution: Record<string, number> = {};
+      for (const key of ["frontShare", "backShare"]) {
+        if (typeof distObj[key] === "number") frontBackDistribution[key] = distObj[key];
+      }
+
+      const cutting: BookingCuttingData = {
+        bookingId: booking.id,
+        bookingNumber: booking.booking_number,
+        status: booking.status,
+        modelId: model.id,
+        modelName: model.name,
+        modelCode: model.code,
+        modelVersion,
+        measurementId: booking.measurement_id,
+        measurementUnit: measUnit,
+        measurementValues,
+        measurementDisplay,
+        measurementNotes: measRes.data?.notes ?? null,
+        cuttingVerifiedAt: booking.cutting_verified_at ?? null,
+        cuttingVerifiedBy: booking.cutting_verified_by ?? null,
+        cuttingVerifiedNote: booking.cutting_verified_note ?? null,
+        layoutConfig: readLayoutConfig(booking.cutting_diagram_config),
+        settings: {
+          modelId: model.id,
+          fitType: sRow?.fit_type ?? "regular",
+          fabricType: sRow?.fabric_type ?? "",
+          fabricStretch: sRow?.fabric_stretch ?? "none",
+          easeUnit: sRow?.ease_unit === "cm" ? "cm" : "inch",
+          easeConfig,
+          frontBackDistribution,
+          shoulderAdjustment: Number(sRow?.shoulder_adjustment ?? 0),
+          armholeAdjustment: Number(sRow?.armhole_adjustment ?? 0),
+          defaultSeamAllowance: Number(sRow?.default_seam_allowance ?? 0.5),
+          defaultHemAllowance: Number(sRow?.default_hem_allowance ?? 1.0),
+          liningConfig: {
+            required: Boolean(liningObj["required"]),
+            type: typeof liningObj["type"] === "string" ? liningObj["type"] : "",
+            fullLength:
+              typeof liningObj["fullLength"] === "boolean" ? liningObj["fullLength"] : true,
+            notes: typeof liningObj["notes"] === "string" ? liningObj["notes"] : "",
+          },
+        },
+        pieces: (piecesRes.data ?? []).map((p) => {
+          const dc = isJsonRecord(p.diagram_config) ? p.diagram_config : {};
+          const silhouette = dc["silhouette"];
+          const diagramConfig: BookingCuttingData["pieces"][number]["diagramConfig"] = {};
+          if (
+            silhouette === "auto" ||
+            silhouette === "rectangle" ||
+            silhouette === "bodice" ||
+            silhouette === "sleeve" ||
+            silhouette === "bottom"
+          ) {
+            diagramConfig.silhouette = silhouette;
+          }
+          if (typeof dc["showNotches"] === "boolean") {
+            diagramConfig.showNotches = dc["showNotches"];
+          }
+          if (typeof dc["showAllowances"] === "boolean") {
+            diagramConfig.showAllowances = dc["showAllowances"];
+          }
+          return {
+            id: p.id,
+            modelId: p.model_id,
+            code: p.code,
+            nameEn: p.name_en,
+            nameMl: p.name_ml,
+            pieceType: p.piece_type,
+            cutQuantity: p.cut_quantity,
+            fabricLayer: p.fabric_layer,
+            foldRequirement: p.fold_requirement,
+            grainline: p.grainline,
+            seamAllowance: Number(p.seam_allowance),
+            hemAllowance: Number(p.hem_allowance),
+            allowanceUnit: p.allowance_unit === "cm" ? "cm" : "inch",
+            ...(p.drafting_rule_ref ? { draftingRuleRef: p.drafting_rule_ref } : {}),
+            diagramConfig,
+            notes: p.notes ?? "",
+            sortOrder: p.sort_order,
+          };
+        }),
+        rules: (rulesRes.data ?? []).map((r) => ({
+          id: r.id,
+          modelId: r.model_id,
+          modelVersion: r.model_version,
+          pieceId: r.piece_id,
+          ruleKey: r.rule_key,
+          nameEn: r.name_en,
+          nameMl: r.name_ml,
+          targetDimension: r.target_dimension,
+          expression: r.formula_expression,
+          measurementRefs: r.measurement_refs ?? [],
+          derivedRefs: r.derived_refs ?? [],
+          unit: r.unit === "cm" ? "cm" : "inch",
+          descriptionEn: r.description_en ?? "",
+          descriptionMl: r.description_ml ?? "",
+          sortOrder: r.sort_order,
+          isEnabled: r.is_enabled,
+        })),
+      };
+
+      return { ok: true, cutting };
+    },
+  );
+
+/** Assigned Measurement Expert (or Admin) verifies the Smart Cutting drawing before tailor allocation */
+export const verifyBookingDrawing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => verifyBookingDrawingSchema.parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; error?: string }> => {
+    const roles = await getCallerRoles(context.supabase, context.userId);
+    const isAdmin = canManageStitching(roles);
+    const isExpert = roles.includes("measurement_expert");
+    if (!isAdmin && !isExpert) {
+      return { ok: false, error: "അനുമതിയില്ല (Forbidden)" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select("id, status, model_id, measurement_id, assigned_measurement_expert_id")
+      .eq("id", data.bookingId)
+      .maybeSingle();
+
+    if (!booking) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+    if (!isAdmin && booking.assigned_measurement_expert_id !== context.userId) {
+      return { ok: false, error: "ഈ ബുക്കിംഗ് നിങ്ങൾക്ക് നിയോഗിച്ചിട്ടില്ല (Not assigned to you)" };
+    }
+    if (!booking.model_id || !booking.measurement_id) {
+      return {
+        ok: false,
+        error: "ഡ്രോയിംഗ് അംഗീകരിക്കുന്നതിന് മുമ്പ് മോഡലും അളവും പൂർത്തിയാക്കുക (Complete measurement first)",
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const { error } = await supabaseAdmin
+      .from("stitching_bookings")
+      .update({
+        cutting_verified_at: nowIso,
+        cutting_verified_by: context.userId,
+        cutting_verified_note: data.note?.trim() || null,
+        cutting_diagram_config: data.layoutConfig as never,
+      } as never)
+      .eq("id", data.bookingId);
+
+    if (error) {
+      return { ok: false, error: "ഡ്രോയിംഗ് അംഗീകരിക്കാൻ കഴിഞ്ഞില്ല (Could not verify drawing)" };
+    }
+
+    await supabaseAdmin.from("stitching_booking_status_history").insert({
+      booking_id: data.bookingId,
+      from_status: booking.status,
+      to_status: booking.status,
+      changed_by_staff_id: context.userId,
+      note: `Cutting drawing verified${data.note?.trim() ? `: ${data.note.trim()}` : ""}`,
+    });
+
+    return { ok: true };
+  });
+
+/** Assigned Measurement Expert (or Admin) revokes accepted work with a reason, releasing it back to pending */
+export const revokeExpertBooking = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => revokeWorkSchema.parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; error?: string }> => {
+    const roles = await getCallerRoles(context.supabase, context.userId);
+    const isAdmin = canManageStitching(roles);
+    const isExpert = roles.includes("measurement_expert");
+    if (!isAdmin && !isExpert) {
+      return { ok: false, error: "അനുമതിയില്ല (Forbidden)" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select("id, status, assigned_measurement_expert_id, assigned_tailor_id")
+      .eq("id", data.bookingId)
+      .maybeSingle();
+
+    if (!booking) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+    if (!isAdmin && booking.assigned_measurement_expert_id !== context.userId) {
+      return { ok: false, error: "ഈ ബുക്കിംഗ് നിങ്ങൾക്ക് നിയോഗിച്ചിട്ടില്ല (Not assigned to you)" };
+    }
+    if (
+      ["cutting", "stitching", "in_progress", "quality_check", "ready_for_delivery", "delivered", "completed", "cancelled"].includes(
+        booking.status,
+      )
+    ) {
+      return {
+        ok: false,
+        error: "ഈ ഘട്ടത്തിൽ വർക്ക് പിൻവലിക്കാൻ കഴിയില്ല (Cannot revoke at this stage)",
+      };
+    }
+
+    const { error } = await supabaseAdmin
+      .from("stitching_bookings")
+      .update({
+        assigned_measurement_expert_id: null,
+        measurement_expert_accepted_at: null,
+        assigned_tailor_id: null,
+        tailor_assigned_by: null,
+        tailor_assigned_at: null,
+        cutting_verified_at: null,
+        cutting_verified_by: null,
+        cutting_verified_note: null,
+        cutting_diagram_config: null,
+        status: "pending",
+      } as never)
+      .eq("id", data.bookingId);
+
+    if (error) {
+      return { ok: false, error: "പിൻവലിക്കാൻ കഴിഞ്ഞില്ല (Could not revoke booking)" };
+    }
+
+    await supabaseAdmin.from("stitching_booking_status_history").insert({
+      booking_id: data.bookingId,
+      from_status: booking.status,
+      to_status: "pending",
+      changed_by_staff_id: context.userId,
+      note: `Expert revoked work: ${data.reason}`,
+    });
+
+    return { ok: true };
+  });
+
+/** Assigned Tailor (or Admin) revokes an accepted job with a reason so the Expert can reassign */
+export const revokeTailorJob = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => revokeWorkSchema.parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; error?: string }> => {
+    const roles = await getCallerRoles(context.supabase, context.userId);
+    const isAdmin = canManageStitching(roles);
+    const isTailor = roles.includes("tailor");
+    if (!isAdmin && !isTailor) {
+      return { ok: false, error: "അനുമതിയില്ല (Forbidden)" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select("id, status, assigned_tailor_id")
+      .eq("id", data.bookingId)
+      .maybeSingle();
+
+    if (!booking) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+    if (!isAdmin && booking.assigned_tailor_id !== context.userId) {
+      return { ok: false, error: "ഈ ജോലി നിങ്ങൾക്ക് നിയോഗിച്ചിട്ടില്ല (Not assigned to you)" };
+    }
+    if (["ready_for_delivery", "delivered", "completed", "cancelled"].includes(booking.status)) {
+      return {
+        ok: false,
+        error: "ഈ ഘട്ടത്തിൽ ജോലി പിൻവലിക്കാൻ കഴിയില്ല (Cannot revoke at this stage)",
+      };
+    }
+
+    const nextStatus = "measurement_completed";
+    const { error } = await supabaseAdmin
+      .from("stitching_bookings")
+      .update({
+        assigned_tailor_id: null,
+        tailor_assigned_by: null,
+        tailor_assigned_at: null,
+        status: nextStatus,
+      } as never)
+      .eq("id", data.bookingId);
+
+    if (error) {
+      return { ok: false, error: "ജോലി പിൻവലിക്കാൻ കഴിഞ്ഞില്ല (Could not revoke job)" };
+    }
+
+    await supabaseAdmin.from("stitching_booking_status_history").insert({
+      booking_id: data.bookingId,
+      from_status: booking.status,
+      to_status: nextStatus,
+      changed_by_staff_id: context.userId,
+      note: `Tailor revoked job: ${data.reason}`,
+    });
+
+    return { ok: true };
+  });
 
