@@ -157,13 +157,14 @@ export function ModelPreview({ model }: { model: GarmentModel }) {
         </div>
       </TabsContent>
 
-      <TabsContent value="expert" className="mt-4 space-y-3">
+           <TabsContent value="expert" className="mt-4 space-y-3">
         <p className="text-sm text-muted-foreground">
           {model.measurements.length} അളവുകൾ, ഈ ക്രമത്തിൽ എടുക്കുക · {model.measurements.length}{" "}
           measurement points, taken in this order.
         </p>
         <MeasurementChecklist points={model.measurements} />
       </TabsContent>
+
 
       <TabsContent value="tailor" className="mt-4 space-y-3">
         {model.technicalSketch ? (
