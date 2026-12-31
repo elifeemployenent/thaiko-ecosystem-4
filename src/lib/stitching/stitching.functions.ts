@@ -1624,7 +1624,9 @@ export const completeExpertMeasurement = createServerFn({ method: "POST" })
             unit: data.unit,
             values: cleanedValues as never,
             notes: data.notes?.trim() || null,
-            status: "approved",
+         
+            status: "locked",
+
             measured_by: context.userId,
             measured_at: now,
             approved_by: context.userId,
