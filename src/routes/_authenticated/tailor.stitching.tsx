@@ -137,18 +137,23 @@ function TailorStitchingPage() {
         data: { bookingId: revokeBooking.id, reason: revokeReason.trim() },
       });
       if (!res.ok) {
-        toast.error(res.error ?? "ജോലി പിൻവലിക്കാൻ കഴിഞ്ഞില്ല");
+        toast.error(res.error ?? "ജോലി പിൻവലിക്കാൻ കഴിഞ്ഞില്ല (Could not revoke job)");
         return;
       }
       toast.success("ജോലി പിൻവലിച്ചു (Job revoked)");
       setRevokeBooking(null);
       setRevokeReason("");
       await loadJobs();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "ജോലി പിൻവലിക്കാൻ കഴിഞ്ഞില്ല (Could not revoke job)",
+      );
     } finally {
       setRevoking(false);
     }
   }
-
   if (!allowed) {
     return (
       <Card className="rounded-2xl">
