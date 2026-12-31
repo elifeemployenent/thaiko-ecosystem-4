@@ -33,6 +33,9 @@ import {
   updateTailorJobStatusSchema,
   type ExpertBookingOptions,
   type PanchayathStaffOption,
+  type ExpertBookingOptions,
+  type ExpertMeasurementPoint,
+  type PanchayathStaffOption,
 
   
 } from "@/lib/stitching/types";
