@@ -352,18 +352,7 @@ function StaffStitchingBookingDetailPage() {
         </Button>
       </div>
 
-          </Button>
-          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold text-foreground">
-            {booking.bookingNumber}
-            <Badge variant={booking.status === "cancelled" ? "destructive" : "secondary"}>
-              {statusLabel(booking.status)}
-            </Badge>
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            സൃഷ്ടിച്ചത് (Created): {formatDateTime(booking.createdAt)}
-          </p>
-        </div>
-      </div>
+       
 
       {/* Summary & Pricing */}
       <div className="grid gap-4 md:grid-cols-2">
