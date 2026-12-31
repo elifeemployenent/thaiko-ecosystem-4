@@ -186,8 +186,10 @@ function ExpertStitchingPage() {
     setMeasurementId(booking.measurementId ?? "");
     setUnit("inch");
     setMeasurementValues({});
-    setMeasurementNotes("");
+        setMeasurementNotes("");
+    setShowOptional(false);
     setStitchingPrice(booking.stitchingPrice > 0 ? String(booking.stitchingPrice) : "");
+
     setLoadingOptions(true);
     try {
       const res = await optionsFn({ data: { customerId: booking.customerId } });
