@@ -379,6 +379,15 @@ export interface ExpertMeasurementPoint {
   required: boolean;
   instructionEn: string;
   instructionMl: string;
+  referenceImage: string;
+  videoUrl: string;
+}
+
+export interface ExpertModelImages {
+  main: string;
+  front: string;
+  back: string;
+  side: string;
 }
 
 export interface ExpertBookingOptions {
@@ -388,6 +397,7 @@ export interface ExpertBookingOptions {
     name: string;
     publishedVersion: number;
     imageUrl: string | null;
+    images: ExpertModelImages;
     measurementPoints: ExpertMeasurementPoint[];
   }>;
 
