@@ -335,6 +335,11 @@ function StaffStitchingBookingDetailPage() {
               <ArrowLeft className="mr-2 size-4" />
               ബുക്കിംഗ് ക്യൂ (Back to Queue)
             </Link>
+                    <Button variant="outline" size="sm" onClick={() => void loadDetail()} disabled={loading}>
+          <RefreshCw className={`mr-2 size-4 ${loading ? "animate-spin" : ""}`} />
+          പുതുക്കുക (Refresh)
+        </Button>
+
           </Button>
           <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold text-foreground">
             {booking.bookingNumber}
