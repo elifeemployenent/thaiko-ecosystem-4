@@ -129,7 +129,7 @@ function ExpertStitchingPage() {
   const existingModelForPreview = selectedExistingMeasurement
     ? options.models.find((m) => m.id === selectedExistingMeasurement.modelId) ?? null
     : null;
-  const selectedModel = options.models.find((m) => m.id === modelId) ?? null;
+ 
   const requiredPoints = selectedModel
     ? selectedModel.measurementPoints.filter((pt) => pt.required)
     : [];
