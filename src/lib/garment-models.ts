@@ -548,10 +548,6 @@ export function duplicateModel(
   model: GarmentModel,
   existingCodes: readonly string[],
   now: string,
-      production: structuredClone(model.production),
-    pricing: normalizeModelPricing(model.pricing),
-    status: "draft",
-
   newId: () => string,
 ): GarmentModel {
   return {
@@ -563,6 +559,7 @@ export function duplicateModel(
     designParts: model.designParts.map((part) => ({ ...part })),
     measurements: model.measurements.map((point) => ({ ...point, id: newId() })),
     production: structuredClone(model.production),
+    pricing: normalizeModelPricing(model.pricing),
     status: "draft",
     publishedVersion: 0,
     history: [],
@@ -570,6 +567,7 @@ export function duplicateModel(
     updatedAt: now,
   };
 }
+
 
 export function versionLabel(model: GarmentModel): string {
   if (model.publishedVersion === 0) return "v1";
