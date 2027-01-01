@@ -108,9 +108,7 @@ export function SmartCuttingStep({
   const [errors, setErrors] = useState<string[]>([]);
 
   
-  const [editing, setEditing] = useState<{ piece: PatternPiece; isNew: boolean } | null>(null);
-  const [deleting, setDeleting] = useState<PatternPiece | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
+  
 
   function openNew() {
     setErrors([]);
