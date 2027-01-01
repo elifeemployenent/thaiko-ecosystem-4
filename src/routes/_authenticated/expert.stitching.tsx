@@ -155,6 +155,10 @@ function ExpertStitchingPage() {
   const [measurementValues, setMeasurementValues] = useState<Record<string, string>>({});
   const [measurementNotes, setMeasurementNotes] = useState("");
   const [stitchingPrice, setStitchingPrice] = useState("");
+  const [stitchingPrice, setStitchingPrice] = useState("");
+  const [pricingVerified, setPricingVerified] = useState(false);
+
+  
   const [savingMeasurement, setSavingMeasurement] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
 
