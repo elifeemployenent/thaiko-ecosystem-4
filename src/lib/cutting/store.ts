@@ -379,3 +379,115 @@ export async function saveSmartCutting(
   if (deletePiecesError) return { ok: false, error: deletePiecesError.message };
   return { ok: true };
 }
+export async function listSmartCuttingVersions(
+  modelId: string,
+): Promise<{ versions: number[]; error: string | null }> {
+  const [settingsRes, piecesRes, rulesRes] = await Promise.all([
+    supabase
+      .from("garment_cutting_settings")
+      .select("model_version")
+      .eq("model_id", modelId),
+    supabase
+      .from("garment_pattern_pieces")
+      .select("model_version")
+      .eq("model_id", modelId),
+    supabase
+      .from("garment_drafting_rules")
+      .select("model_version")
+      .eq("model_id", modelId),
+  ]);
+
+  const error =
+    settingsRes.error?.message ??
+    piecesRes.error?.message ??
+    rulesRes.error?.message ??
+    null;
+
+  if (error) return { versions: [], error };
+
+  const set = new Set<number>();
+  for (const row of settingsRes.data ?? []) set.add(row.model_version);
+  for (const row of piecesRes.data ?? []) set.add(row.model_version);
+  for (const row of rulesRes.data ?? []) set.add(row.model_version);
+
+  return {
+    versions: Array.from(set).sort((a, b) => b - a),
+    error: null,
+  };
+}
+
+export async function copySmartCuttingVersion(
+  modelId: string,
+  fromVersion: number,
+  toVersion: number,
+): Promise<{
+  ok: boolean;
+  pieces: PatternPiece[];
+  settings: CuttingSettings;
+  rules: DraftingRule[];
+  error?: string;
+}> {
+  const [cutRes, rulesRes] = await Promise.all([
+    loadSmartCutting(modelId, fromVersion),
+    loadDraftingRules(modelId, fromVersion),
+  ]);
+
+  if (cutRes.error || rulesRes.error) {
+    return {
+      ok: false,
+      pieces: [],
+      settings: defaultCuttingSettings(modelId),
+      rules: [],
+      error: cutRes.error ?? rulesRes.error ?? "Failed to load source version",
+    };
+  }
+
+  // പഴയ പതിപ്പിലെ ID-കൾ മാറ്റി പുതിയ ID-കൾ നൽകുന്നു
+  const pieceIdMap = new Map<string, string>();
+  const clonedPieces: PatternPiece[] = cutRes.pieces.map((piece) => {
+    const newId = crypto.randomUUID();
+    pieceIdMap.set(piece.id, newId);
+    return { ...piece, id: newId };
+  });
+
+  const clonedRules: DraftingRule[] = rulesRes.rules.map((rule) => ({
+    ...rule,
+    id: crypto.randomUUID(),
+    modelVersion: toVersion,
+    pieceId: pieceIdMap.get(rule.pieceId) ?? rule.pieceId,
+  }));
+
+  const saveCutRes = await saveSmartCutting(
+    modelId,
+    toVersion,
+    clonedPieces,
+    cutRes.settings,
+  );
+  if (!saveCutRes.ok) {
+    return {
+      ok: false,
+      pieces: [],
+      settings: defaultCuttingSettings(modelId),
+      rules: [],
+      ...(saveCutRes.error ? { error: saveCutRes.error } : {}),
+    };
+  }
+
+  const saveRulesRes = await saveDraftingRules(modelId, toVersion, clonedRules);
+  if (!saveRulesRes.ok) {
+    return {
+      ok: false,
+      pieces: [],
+      settings: defaultCuttingSettings(modelId),
+      rules: [],
+      ...(saveRulesRes.error ? { error: saveRulesRes.error } : {}),
+    };
+  }
+
+  return {
+    ok: true,
+    pieces: clonedPieces,
+    settings: cutRes.settings,
+    rules: clonedRules,
+  };
+}
