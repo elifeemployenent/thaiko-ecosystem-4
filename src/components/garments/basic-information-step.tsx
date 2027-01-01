@@ -18,6 +18,7 @@ import {
   CATEGORIES,
   GENDERS,
   generateModelCode,
+  normalizeModelPricing,
   type CategoryId,
   type GarmentModel,
   type ModelImages,
