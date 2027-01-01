@@ -1312,18 +1312,99 @@ function ExpertStitchingPage() {
                 </div>
               )}
 
-              {/* Stitching Price */}
-              <div className="space-y-1.5">
-                <Label htmlFor="stitching-price">തയ്യൽ നിരക്ക് (₹ Stitching Price)</Label>
-                <Input
-                  id="stitching-price"
-                  type="number"
-                  min={0}
-                  value={stitchingPrice}
-                  onChange={(e) => setStitchingPrice(e.target.value)}
-                  placeholder="ഉദാ: 650"
-                />
-              </div>
+                            {/* Stitching Price & Expert Verification */}
+              {(() => {
+                const pricingModel =
+                  measurementMode === "existing" ? existingModelForPreview : selectedModel;
+                const priceNum = Number(stitchingPrice);
+                const validPrice =
+                  stitchingPrice.trim() !== "" && Number.isFinite(priceNum) && priceNum >= 0
+                    ? priceNum
+                    : 0;
+                const qty = Math.max(1, activeBooking.quantity ?? 1);
+                const addCharge =
+                  pricingModel?.additionalCharge && pricingModel.additionalCharge > 0
+                    ? pricingModel.additionalCharge
+                    : Number(activeBooking.additionalCharges ?? 0);
+                const collectionCharge = Number(activeBooking.collectionCharge ?? 0);
+                const estimatedTotal = validPrice * qty + addCharge + collectionCharge;
+
+                return (
+                  <div className="space-y-3 rounded-xl border bg-muted/30 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-foreground">
+                        തയ്യൽ നിരക്ക് പരിശോധന (Pricing Verification)
+                      </p>
+                      {pricingModel?.basePrice != null ? (
+                        <span className="text-xs text-muted-foreground">
+                          മോഡൽ നിരക്ക്: ₹{pricingModel.basePrice.toFixed(2)}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          മോഡലിൽ നിരക്ക് നൽകിയിട്ടില്ല (No model rate set)
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="stitching-price">
+                        തയ്യൽ നിരക്ക് / ഒരെണ്ണം (₹ Stitching Price per piece)
+                      </Label>
+                      <Input
+                        id="stitching-price"
+                        type="number"
+                        min={0}
+                        value={stitchingPrice}
+                        onChange={(e) => {
+                          setStitchingPrice(e.target.value);
+                          setPricingVerified(false);
+                        }}
+                        placeholder="ഉദാ: 650"
+                      />
+                    </div>
+
+                    <div className="space-y-1 rounded-lg border bg-background p-2.5 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">
+                          തയ്യൽ ({qty} × ₹{validPrice.toFixed(2)})
+                        </span>
+                        <span>₹{(validPrice * qty).toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">അധിക ചാർജ് (Additional)</span>
+                        <span>₹{addCharge.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">
+                          കളക്ഷൻ / പിക്കപ്പ് (Collection - Separate)
+                        </span>
+                        <span>₹{collectionCharge.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between border-t pt-1 font-semibold text-foreground">
+                        <span>ആകെ (Total)</span>
+                        <span>₹{estimatedTotal.toFixed(2)}</span>
+                      </div>
+                    </div>
+
+                    {pricingModel?.pricingNotes ? (
+                      <p className="text-xs text-muted-foreground">{pricingModel.pricingNotes}</p>
+                    ) : null}
+
+                    <label className="flex cursor-pointer items-start gap-2 text-xs text-foreground">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 size-4 accent-primary"
+                        checked={pricingVerified}
+                        onChange={(e) => setPricingVerified(e.target.checked)}
+                      />
+                      <span>
+                        തയ്യൽ നിരക്ക് വിവരങ്ങൾ പരിശോധിച്ച് സ്ഥിരീകരിക്കുന്നു (I have reviewed and verified
+                        the stitching pricing details)
+                      </span>
+                    </label>
+                  </div>
+                );
+              })()}
 
               <Button
                 className="w-full"
@@ -1333,6 +1414,7 @@ function ExpertStitchingPage() {
                 {savingMeasurement ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
                 സേവ് ചെയ്ത് പൂർത്തിയാക്കുക (Save &amp; Complete)
               </Button>
+
             </div>
           )}
         </DialogContent>
