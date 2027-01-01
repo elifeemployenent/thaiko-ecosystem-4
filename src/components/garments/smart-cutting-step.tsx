@@ -73,6 +73,12 @@ export function SmartCuttingStep({
   onPiecesChange,
   onSettingsChange,
   onRulesChange,
+  availableVersions,
+  selectedVersion,
+  loadingVersion = false,
+  copyingVersion = false,
+  onSelectVersion,
+  onCopyVersionToCurrent,
 }: {
   modelId: string;
   modelVersion: number;
@@ -84,11 +90,19 @@ export function SmartCuttingStep({
   onPiecesChange: (pieces: PatternPiece[]) => void;
   onSettingsChange: (settings: CuttingSettings) => void;
   onRulesChange: (rules: DraftingRule[]) => void;
+  availableVersions?: number[];
+  selectedVersion?: number;
+  loadingVersion?: boolean;
+  copyingVersion?: boolean;
+  onSelectVersion?: (version: number) => void;
+  onCopyVersionToCurrent?: (fromVersion: number) => void;
 }) {
-
-  const [editing, setEditing] = useState<{ piece: PatternPiece; isNew: boolean } | null>(null);
-  const [deleting, setDeleting] = useState<PatternPiece | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
+  const activeVersion = selectedVersion ?? modelVersion;
+  const isViewingOldVersion = activeVersion !== modelVersion;
+  const effectiveReadOnly = readOnly || isViewingOldVersion;
+  const versionOptions = Array.from(
+    new Set([modelVersion, ...(availableVersions ?? [])]),
+  ).sort((a, b) => b - a);
 
   function openNew() {
     setErrors([]);
