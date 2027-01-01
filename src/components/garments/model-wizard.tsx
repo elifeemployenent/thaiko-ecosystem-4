@@ -378,15 +378,25 @@ export function ModelWizard({
       {step === 2 ? <DesignDevelopmentStep model={model} onChange={updateModel} /> : null}
       {step === 3 ? <MeasurementConfigurationStep model={model} onChange={updateModel} /> : null}
       {step === 4 ? <ProductionConfigurationStep model={model} onChange={updateModel} /> : null}
-          {step === 5 ? (
+               {step === 5 ? (
         <SmartCuttingStep
           modelId={model.id}
-          modelVersion={model.publishedVersion ?? 0}
+          modelVersion={currentVersion}
           measurements={model.measurements}
           pieces={patternPieces}
           settings={cuttingSettings}
           rules={draftingRules}
           readOnly={cuttingReadOnly}
+          availableVersions={availableCuttingVersions}
+          selectedVersion={selectedCuttingVersion}
+          loadingVersion={loadingCuttingVersion}
+          copyingVersion={copyingCuttingVersion}
+          onSelectVersion={(ver) => {
+            void handleSelectCuttingVersion(ver);
+          }}
+          onCopyVersionToCurrent={(fromVer) => {
+            void handleCopyCuttingVersion(fromVer);
+          }}
           onPiecesChange={(next) => {
             setDirty(true);
             setPatternPieces(next);
@@ -401,6 +411,7 @@ export function ModelWizard({
           }}
         />
       ) : null}
+
 
 {step === 6 ? (
   <PreviewPublishStep
