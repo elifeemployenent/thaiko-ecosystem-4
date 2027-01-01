@@ -1,4 +1,5 @@
-import { Download } from "lucide-react";
+import { Download, Maximize2, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+
 import { useMemo, useState } from "react";
 import {
   calculateMaterialLayout,
