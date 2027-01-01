@@ -124,6 +124,37 @@ export type Production = {
   additionalNotes: string;
 };
 
+export type ModelPricing = {
+  baseStitchingPrice: number | null;
+  additionalCharge: number;
+  notes: string;
+};
+
+export function blankPricing(): ModelPricing {
+  return {
+    baseStitchingPrice: null,
+    additionalCharge: 0,
+    notes: "",
+  };
+}
+
+export function normalizeModelPricing(raw?: Partial<ModelPricing> | null): ModelPricing {
+  const base =
+    typeof raw?.baseStitchingPrice === "number" && Number.isFinite(raw.baseStitchingPrice) && raw.baseStitchingPrice >= 0
+      ? raw.baseStitchingPrice
+      : null;
+  const additional =
+    typeof raw?.additionalCharge === "number" && Number.isFinite(raw.additionalCharge) && raw.additionalCharge >= 0
+      ? raw.additionalCharge
+      : 0;
+  return {
+    baseStitchingPrice: base,
+    additionalCharge: additional,
+    notes: typeof raw?.notes === "string" ? raw.notes : "",
+  };
+}
+
+
 export type VersionEntry = {
   version: number;
   date: string;
