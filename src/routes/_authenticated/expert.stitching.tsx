@@ -396,7 +396,7 @@ function ExpertStitchingPage() {
       
       setSavingMeasurement(true);
       try {
-        const res = await completeFn({
+                const res = await completeFn({
           data: {
             mode: "existing",
             bookingId: activeBooking.id,
@@ -404,8 +404,10 @@ function ExpertStitchingPage() {
             modelVersion: existing.modelVersion,
             measurementId: existing.id,
             stitchingPrice: priceNum,
+            pricingVerified: true,
           },
         });
+
         if (!res.ok) {
           toast.error(res.error ?? "സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല");
           return;
