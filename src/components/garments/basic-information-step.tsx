@@ -232,6 +232,99 @@ export function BasicInformationStep({
           </Field>
         </div>
       </SectionCard>
+      {(() => {
+        const pricing = normalizeModelPricing(model.pricing);
+        const perPieceTotal = (pricing.baseStitchingPrice ?? 0) + pricing.additionalCharge;
+        return (
+          <SectionCard
+            title={bi("തയ്യൽ നിരക്ക്", "Stitching Pricing")}
+            subtitle={bi(
+              "കളക്ഷൻ / പിക്കപ്പ് നിരക്കുകൾ ഇതിൽ ഉൾപ്പെടുന്നില്ല, അവ പ്രത്യേകം കണക്കാക്കും",
+              "Collection and pickup charges are separate from per-model stitching rates",
+            )}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label={bi("അടിസ്ഥാന തയ്യൽ നിരക്ക് (₹)", "Base Stitching Price (₹)")}
+                htmlFor="model-base-price"
+              >
+                <Input
+                  id="model-base-price"
+                  type="number"
+                  min={0}
+                  step="1"
+                  className="h-11"
+                  placeholder="ഉദാ: 650"
+                  value={pricing.baseStitchingPrice ?? ""}
+                  onChange={(event) => {
+                    const raw = event.target.value.trim();
+                    const parsed = raw === "" ? null : Number(raw);
+                    onChange({
+                      ...model,
+                      pricing: {
+                        ...pricing,
+                        baseStitchingPrice:
+                          parsed != null && Number.isFinite(parsed) && parsed >= 0 ? parsed : null,
+                      },
+                    });
+                  }}
+                />
+              </Field>
+              <Field
+                label={bi("അധിക ചാർജ് (₹)", "Additional Charge (₹)")}
+                htmlFor="model-additional-charge"
+                hint={bi("ഐച്ഛികം (ഉദാ: ലൈനിംഗ് / ഹാൻഡ് വർക്ക്)", "Optional (e.g. lining / hand work)")}
+              >
+                <Input
+                  id="model-additional-charge"
+                  type="number"
+                  min={0}
+                  step="1"
+                  className="h-11"
+                  placeholder="0"
+                  value={pricing.additionalCharge}
+                  onChange={(event) => {
+                    const parsed = Number(event.target.value);
+                    onChange({
+                      ...model,
+                      pricing: {
+                        ...pricing,
+                        additionalCharge:
+                          Number.isFinite(parsed) && parsed >= 0 ? parsed : 0,
+                      },
+                    });
+                  }}
+                />
+              </Field>
+            </div>
+            <Field label={bi("നിരക്ക് കുറിപ്പുകൾ", "Pricing Notes")} htmlFor="model-pricing-notes">
+              <Textarea
+                id="model-pricing-notes"
+                rows={2}
+                maxLength={300}
+                value={pricing.notes}
+                onChange={(event) =>
+                  onChange({
+                    ...model,
+                    pricing: { ...pricing, notes: event.target.value },
+                  })
+                }
+                placeholder="ഉദാ: ലൈനിംഗ് ഉൾപ്പെടെ / എക്സ്ട്രാ ഡിസൈൻ ചാർജ്"
+              />
+            </Field>
+            <div className="rounded-xl border bg-muted/40 px-3 py-2 text-sm">
+              <span className="text-muted-foreground">
+                {bi("ഒരു വസ്ത്രത്തിനുള്ള ആകെ തയ്യൽ നിരക്ക്", "Per-piece stitching rate")}:{" "}
+              </span>
+              <span className="font-semibold text-foreground">
+                {pricing.baseStitchingPrice != null
+                  ? `₹${perPieceTotal.toFixed(2)}`
+                  : bi("നൽകിയിട്ടില്ല", "Not set")}
+              </span>
+            </div>
+          </SectionCard>
+        );
+      })()}
 
       <SectionCard
         title={bi("ചിത്രങ്ങൾ", "Garment Photos")}
