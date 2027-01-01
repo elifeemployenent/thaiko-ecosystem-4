@@ -329,16 +329,17 @@ function ExpertStitchingPage() {
     }
   }
 
-  function handleSelectModel(nextModelId: string) {
+     function handleSelectModel(nextModelId: string) {
     setModelId(nextModelId);
     setMeasurementValues({});
     setShowOptional(false);
-    setPopupOpen(false);
-    const model = options.models.find((m) => m.id === nextModelId);
-    const firstUnit = model?.measurementPoints[0]?.unit;
-    if (firstUnit === "inch" || firstUnit === "cm") {
-      setUnit(firstUnit);
+    setPricingVerified(false);
+    const chosen = options.models.find((m) => m.id === nextModelId);
+    if (chosen?.basePrice != null) {
+      setStitchingPrice(String(chosen.basePrice));
     }
+
+
   }
 
   function handleChangeModel() {
