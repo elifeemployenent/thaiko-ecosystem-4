@@ -157,6 +157,21 @@ export function CuttingPreviewPanel({
   }, [measurements]);
   const [showRulers, setShowRulers] = useState(true);
   const [showPointScales, setShowPointScales] = useState(true);
+  const [expandedPiece, setExpandedPiece] = useState<{
+    piece: CalculatedPiece;
+    diagramConfig: PatternDiagramConfig;
+    previewUrl: string;
+  } | null>(null);
+  const [popupZoom, setPopupZoom] = useState(1);
+
+  const openPiecePopup = (
+    piece: CalculatedPiece,
+    diagramConfig: PatternDiagramConfig,
+    previewUrl: string,
+  ) => {
+    setPopupZoom(1);
+    setExpandedPiece({ piece, diagramConfig, previewUrl });
+  };
 
   
   const [fabricMode, setFabricMode] = useState<FabricMode>("open");
