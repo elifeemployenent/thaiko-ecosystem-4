@@ -7,6 +7,12 @@ import {
   type FabricMode,
 } from "@/lib/cutting/layout-engine";
 import { generateLayoutSvg } from "@/lib/cutting/layout-svg-generator";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 import { Field, SectionCard } from "@/components/garments/field";
 import { Badge } from "@/components/ui/badge";
