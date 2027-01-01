@@ -444,11 +444,16 @@ export function stepIssues(model: GarmentModel, step: WizardStep): Issue[] {
   const issues: Issue[] = [];
   const add = (ml: string, en: string) => issues.push({ step, ml, en });
 
-  if (step === 1) {
+    if (step === 1) {
     if (!model.name.trim()) add("മോഡലിന്റെ പേര് നൽകുക", "Enter the model name");
     if (!model.description.trim()) add("വിവരണം നൽകുക", "Enter a description");
     if (!model.images.main) add("പ്രധാന ചിത്രം ചേർക്കുക", "Add the main model image");
+    const basePrice = model.pricing?.baseStitchingPrice;
+    if (basePrice == null || !Number.isFinite(basePrice) || basePrice < 0) {
+      add("തയ്യൽ നിരക്ക് നൽകുക", "Enter the base stitching price");
+    }
   }
+
   if (step === 2) {
     const chosen = model.designParts.filter((part) => part.designType);
     if (chosen.length === 0) add("ഒരു ഡിസൈൻ എങ്കിലും തിരഞ്ഞെടുക്കുക", "Choose at least one design option");
