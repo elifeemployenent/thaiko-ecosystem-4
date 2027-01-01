@@ -1649,15 +1649,21 @@ export const getExpertBookingOptions = createServerFn({ method: "GET" })
       return {
         ok: true,
         options: {
-                    models: (modelsRes.data ?? []).map((m) => ({
-            id: m.id,
-            code: m.code,
-            name: m.name,
-            publishedVersion: m.published_version ?? 1,
-            imageUrl: readExpertModelImage(m.data),
-            images: readExpertModelImages(m.data),
-            measurementPoints: readExpertMeasurementPoints(m.data),
-          })),
+                          models: (modelsRes.data ?? []).map((m) => {
+            const pricing = readModelPricing(m.data);
+            return {
+              id: m.id,
+              code: m.code,
+              name: m.name,
+              publishedVersion: m.published_version ?? 1,
+              basePrice: pricing.basePrice,
+              additionalCharge: pricing.additionalCharge,
+              pricingNotes: pricing.notes,
+              imageUrl: readExpertModelImage(m.data),
+              images: readExpertModelImages(m.data),
+              measurementPoints: readExpertMeasurementPoints(m.data),
+            };
+          }),
 
 
           measurements: (measRes.data ?? []).map((m) => ({
