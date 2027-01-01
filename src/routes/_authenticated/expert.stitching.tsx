@@ -292,6 +292,8 @@ function ExpertStitchingPage() {
     setPopupPoints([]);
     setPopupStep(0);
     setStitchingPrice(booking.stitchingPrice > 0 ? String(booking.stitchingPrice) : "");
+    setStitchingPrice(booking.stitchingPrice > 0 ? String(booking.stitchingPrice) : "");
+    setPricingVerified(false);
 
     setLoadingOptions(true);
     try {
