@@ -108,12 +108,14 @@ function downloadPieceSvg(
   showGrid: boolean,
   includeDimensions: boolean,
   showPointScales: boolean,
+  showRulers: boolean,
   diagramConfig: PatternDiagramConfig,
 ) {
   const svg = generatePieceSvg(piece, {
     showGrid,
     includeDimensions,
     showPointScales,
+    showRulers,
     showCalibrationSquare: true,
     actualSize: true,
     diagramConfig,
@@ -127,6 +129,7 @@ function downloadPieceSvg(
   link.remove();
   URL.revokeObjectURL(blobUrl);
 }
+
 
 
 
