@@ -449,7 +449,9 @@ function ExpertStitchingPage() {
           unit,
           values: filledValues,
           notes: measurementNotes.trim() || undefined,
-          stitchingPrice: priceNum,
+                     stitchingPrice: priceNum,
+            pricingVerified: true,
+
         },
       });
 
