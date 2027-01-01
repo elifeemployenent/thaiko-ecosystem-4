@@ -154,9 +154,62 @@ export function SmartCuttingStep({
     onSettingsChange({ ...settings, easeConfig: next });
   };
 
-  return (
+   return (
     <div className="space-y-4">
-      {readOnly ? (
+      {versionOptions.length > 1 && onSelectVersion ? (
+        <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <History className="size-4 text-muted-foreground" />
+            <Label htmlFor="cutting-version-select" className="text-sm font-medium">
+              {bi("കട്ടിംഗ് പതിപ്പ്", "Smart Cutting Version")}
+            </Label>
+            <Select
+              value={String(activeVersion)}
+              disabled={loadingVersion || copyingVersion}
+              onValueChange={(value) => onSelectVersion(Number(value))}
+            >
+              <SelectTrigger id="cutting-version-select" className="h-9 w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {versionOptions.map((ver) => (
+                  <SelectItem key={ver} value={String(ver)}>
+                    {ver === modelVersion
+                      ? `v${ver} · ${bi("നിലവിലുള്ളത്", "Current")}`
+                      : `v${ver} · ${bi("പഴയത് (കാണാൻ മാത്രം)", "Old · Read-only")}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {isViewingOldVersion && !readOnly && onCopyVersionToCurrent ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={loadingVersion || copyingVersion}
+              onClick={() => onCopyVersionToCurrent(activeVersion)}
+            >
+              <Copy className="size-4" />
+              {copyingVersion
+                ? bi("പകർത്തുന്നു...", "Copying...")
+                : bi(
+                    `v${activeVersion} → v${modelVersion} ലേക്ക് പകർത്തുക`,
+                    `Copy v${activeVersion} to v${modelVersion}`,
+                  )}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {isViewingOldVersion ? (
+        <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground">
+          {bi(
+            `നിങ്ങൾ പഴയ പതിപ്പ് (v${activeVersion}) കാണുകയാണ്. ഇത് മാറ്റാൻ കഴിയില്ല — തിരുത്താൻ നിലവിലുള്ള പതിപ്പിലേക്ക് (v${modelVersion}) പകർത്തുക.`,
+            `You are viewing old version v${activeVersion} (read-only). Copy it to current version v${modelVersion} to edit or save changes.`,
+          )}
+        </p>
+      ) : readOnly ? (
         <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground">
           {bi(
             "പ്രസിദ്ധീകരിച്ച മോഡലിന്റെ കട്ടിംഗ് ക്രമീകരണങ്ങൾ മാറ്റാൻ അഡ്മിൻ അനുമതി ആവശ്യമാണ്.",
@@ -169,7 +222,7 @@ export function SmartCuttingStep({
         title={bi("പാറ്റേൺ പീസുകൾ", "Pattern Pieces")}
         subtitle="ഓരോ മോഡലിനും ആവശ്യമായ പാറ്റേൺ കഷ്ണങ്ങൾ ചേർത്ത് ക്രമീകരിക്കുക · Add, edit and reorder pattern pieces"
       >
-        {!readOnly ? (
+        {!effectiveReadOnly ? (
           <Button type="button" onClick={openNew}>
             <Plus className="size-4" /> {bi("പീസ് ചേർക്കുക", "Add Pattern Piece")}
           </Button>
