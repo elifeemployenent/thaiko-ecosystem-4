@@ -1546,6 +1546,25 @@ function readExpertModelImage(raw: unknown): string | null {
   const images = readExpertModelImages(raw);
   return images.main || images.front || images.back || images.side || null;
 }
+function readModelPricing(raw: unknown): {
+  basePrice: number | null;
+  additionalCharge: number;
+  notes: string | null;
+} {
+  if (!isJsonRecord(raw)) return { basePrice: null, additionalCharge: 0, notes: null };
+  const pricing = raw["pricing"];
+  if (!isJsonRecord(pricing)) return { basePrice: null, additionalCharge: 0, notes: null };
+  const baseRaw = pricing["baseStitchingPrice"];
+  const addRaw = pricing["additionalCharge"];
+  const notesRaw = pricing["notes"];
+  return {
+    basePrice:
+      typeof baseRaw === "number" && Number.isFinite(baseRaw) && baseRaw >= 0 ? baseRaw : null,
+    additionalCharge:
+      typeof addRaw === "number" && Number.isFinite(addRaw) && addRaw >= 0 ? addRaw : 0,
+    notes: typeof notesRaw === "string" && notesRaw.trim() ? notesRaw.trim() : null,
+  };
+}
 
 function readExpertMeasurementPoints(raw: unknown): ExpertMeasurementPoint[] {
   if (!isJsonRecord(raw) || !Array.isArray(raw["measurements"])) return [];
