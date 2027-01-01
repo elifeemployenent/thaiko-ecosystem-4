@@ -470,6 +470,9 @@ const completeExpertMeasurementBaseSchema = z.object({
   modelId: z.string().trim().min(1, "മോഡൽ തിരഞ്ഞെടുക്കുക (Select a model)"),
   modelVersion: z.number().int().min(1),
   stitchingPrice: z.number().finite().min(0, "തുക 0-നേക്കാൾ കുറയരുത് (Price cannot be negative)"),
+  pricingVerified: z.boolean().refine((val) => val === true, {
+    message: "നിരക്ക് വിവരങ്ങൾ പരിശോധിച്ച് സ്ഥിരീകരിക്കുക (Verify pricing details before completing)",
+  }),
   note: z.string().trim().max(300).optional(),
 });
 
