@@ -519,13 +519,13 @@ export function SmartCuttingStep({
           ) : null}
         </div>
       </SectionCard>
-        <DraftingRulesEditor
+              <DraftingRulesEditor
         modelId={modelId}
-        modelVersion={modelVersion}
+        modelVersion={activeVersion}      // ലൈൻ 526: modelVersion -> activeVersion
         pieces={pieces}
         measurements={measurements}
         rules={rules}
-        readOnly={readOnly}
+        readOnly={effectiveReadOnly}      // ലൈൻ 530: readOnly -> effectiveReadOnly
         defaultUnit={settings.easeUnit}
         onRulesChange={onRulesChange}
       />
