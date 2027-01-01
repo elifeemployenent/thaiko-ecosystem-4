@@ -13,11 +13,14 @@ import { ProductionConfigurationStep } from "@/components/garments/production-co
 import { StatusBadge } from "@/components/garments/status-badge";
 import { SmartCuttingStep } from "@/components/garments/smart-cutting-step";
 import {
+  copySmartCuttingVersion,
+  listSmartCuttingVersions,
   loadDraftingRules,
   loadSmartCutting,
   saveDraftingRules,
   saveSmartCutting,
 } from "@/lib/cutting/store";
+
 import {
   defaultCuttingSettings,
   type CuttingSettings,
