@@ -380,6 +380,10 @@ function ExpertStitchingPage() {
       toast.error("സാധുവായ തയ്യൽ നിരക്ക് നൽകുക (Enter a valid price)");
       return;
     }
+    if (!pricingVerified) {
+      toast.error("നിരക്ക് വിവരങ്ങൾ പരിശോധിച്ച് സ്ഥിരീകരിക്കുക (Please verify pricing details)");
+      return;
+    }
 
     if (measurementMode === "existing") {
       const existing = options.measurements.find((m) => m.id === measurementId);
