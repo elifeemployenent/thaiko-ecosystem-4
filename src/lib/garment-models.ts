@@ -400,10 +400,6 @@ export function blankDesignParts(): DesignPart[] {
 export function blankModel(
   existingCodes: readonly string[],
   now: string,
-      production: blankProduction(),
-    pricing: blankPricing(),
-    status: "draft",
-
   newId: () => string,
 ): GarmentModel {
   return {
@@ -419,6 +415,7 @@ export function blankModel(
     designParts: blankDesignParts(),
     measurements: churidarMeasurementTemplate(newId),
     production: blankProduction(),
+    pricing: blankPricing(),
     status: "draft",
     publishedVersion: 0,
     history: [],
@@ -426,6 +423,7 @@ export function blankModel(
     updatedAt: now,
   };
 }
+
 
 /** Moves one item of a list to a new place; the list order is the measurement sequence. */
 export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
