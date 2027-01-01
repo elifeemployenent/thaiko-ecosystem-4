@@ -60,6 +60,7 @@ export function ModelPreview({ model }: { model: GarmentModel }) {
     { src: shown.images.side, label: "Side view" },
   ].filter((image) => image.src);
   const { fabric, cutting, stitching, attachments, additionalNotes } = shown.production;
+  const pricing = normalizeModelPricing(shown.pricing);
 
 
     return (
@@ -154,6 +155,26 @@ export function ModelPreview({ model }: { model: GarmentModel }) {
                 ))}
               </ul>
             ) : null}
+                        {pricing.baseStitchingPrice != null ? (
+              <div className="rounded-xl border bg-muted/40 p-3 text-sm">
+                <p className="font-semibold text-foreground">
+                  {bi("തയ്യൽ നിരക്ക്", "Stitching Price")}: ₹
+                  {(pricing.baseStitchingPrice + pricing.additionalCharge).toFixed(2)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Base ₹{pricing.baseStitchingPrice.toFixed(2)}
+                  {pricing.additionalCharge > 0
+                    ? ` + Additional ₹${pricing.additionalCharge.toFixed(2)}`
+                    : ""}
+                  {" · "}
+                  {bi("കളക്ഷൻ ചാർജ് പ്രത്യേകം", "Collection charge separate")}
+                </p>
+                {pricing.notes ? (
+                  <p className="mt-1 text-xs text-muted-foreground">{pricing.notes}</p>
+                ) : null}
+              </div>
+            ) : null}
+
           </div>
         </div>
       </TabsContent>
