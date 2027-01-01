@@ -418,7 +418,7 @@ export interface ExpertModelImages {
   back: string;
   side: string;
 }
-
+export interface ExpertBookingOptions {
   models: Array<{
     id: string;
     code: string;
