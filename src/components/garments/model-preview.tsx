@@ -10,6 +10,7 @@ import {
   CUSTOM_DESIGN,
   DESIGN_SECTIONS,
   GENDERS,
+  normalizeModelPricing,
   type DesignPart,
   type GarmentModel,
   type VersionEntry,
