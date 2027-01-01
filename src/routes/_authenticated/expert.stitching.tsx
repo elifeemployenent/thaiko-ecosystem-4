@@ -308,13 +308,22 @@ function ExpertStitchingPage() {
         const defaultExisting =
           res.options.measurements.find((m) => m.id === booking.measurementId) ??
           res.options.measurements[0];
-        if (defaultExisting) {
+               if (defaultExisting) {
           setMeasurementId(defaultExisting.id);
           setModelId(defaultExisting.modelId);
+          const m = res.options.models.find((item) => item.id === defaultExisting.modelId);
+          if (booking.stitchingPrice <= 0 && m?.basePrice != null) {
+            setStitchingPrice(String(m.basePrice));
+          }
         }
       } else {
         setMeasurementMode("new");
+        const m = res.options.models.find((item) => item.id === booking.modelId);
+        if (booking.stitchingPrice <= 0 && m?.basePrice != null) {
+          setStitchingPrice(String(m.basePrice));
+        }
       }
+
     } finally {
       setLoadingOptions(false);
     }
