@@ -419,16 +419,19 @@ export interface ExpertModelImages {
   side: string;
 }
 
-export interface ExpertBookingOptions {
   models: Array<{
     id: string;
     code: string;
     name: string;
     publishedVersion: number;
+    basePrice: number | null;
+    additionalCharge: number;
+    pricingNotes: string | null;
     imageUrl: string | null;
     images: ExpertModelImages;
     measurementPoints: ExpertMeasurementPoint[];
   }>;
+
 
   measurements: Array<{
     id: string;
