@@ -550,6 +550,10 @@ export function duplicateModel(
   model: GarmentModel,
   existingCodes: readonly string[],
   now: string,
+      production: structuredClone(model.production),
+    pricing: normalizeModelPricing(model.pricing),
+    status: "draft",
+
   newId: () => string,
 ): GarmentModel {
   return {
