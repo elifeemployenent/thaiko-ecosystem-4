@@ -31,9 +31,11 @@ function completeModel(): GarmentModel {
     designParts: model.designParts.map((part) =>
       part.key === "neck" ? { ...part, designType: "Round Neck", designName: "Round Neck" } : part,
     ),
-    production: { ...model.production, fabric: { ...model.production.fabric, mainFabric: "Cotton" } },
+     production: { ...model.production, fabric: { ...model.production.fabric, mainFabric: "Cotton" } },
+    pricing: { baseStitchingPrice: 500, additionalCharge: 0, notes: "" },
   };
 }
+
 
 describe("who works with garment models", () => {
   it("lets super admins, admins and fashion designers manage, and only admins publish", () => {
