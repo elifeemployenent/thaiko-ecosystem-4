@@ -188,8 +188,7 @@ export interface StitchingBookingView {
   bookingNumber: string;
   bookingType: string;
   panchayathId: string | null;
-  modelId: string | null;
-  modelVersion: number | null;
+ 
   measurementId: string | null;
     modelId: string | null;
   modelName?: string | null;
