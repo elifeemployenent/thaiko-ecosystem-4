@@ -1698,13 +1698,14 @@ export const completeExpertMeasurement = createServerFn({ method: "POST" })
       }
 
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: booking } = await supabaseAdmin
+           const { data: booking } = await supabaseAdmin
         .from("stitching_bookings")
         .select(
-          "id, customer_id, status, assigned_measurement_expert_id, collection_charge, additional_charges",
+          "id, customer_id, status, assigned_measurement_expert_id, quantity, collection_charge, additional_charges, pricing_snapshot",
         )
         .eq("id", data.bookingId)
         .maybeSingle();
+
 
       if (!booking) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
       if (!booking.customer_id) {
