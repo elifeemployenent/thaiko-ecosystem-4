@@ -1811,10 +1811,35 @@ export const completeExpertMeasurement = createServerFn({ method: "POST" })
         finalModelVersion = model.published_version ?? data.modelVersion;
       }
 
+           const { data: finalModelRow } = await supabaseAdmin
+        .from("garment_models")
+        .select("data")
+        .eq("id", finalModelId)
+        .maybeSingle();
+      const modelPricing = readModelPricing(finalModelRow?.data);
+
+      const qty = Math.max(1, Number(booking.quantity ?? 1));
+      const collectionCharge = Number(booking.collection_charge ?? 0);
+      const additionalCharges =
+        modelPricing.additionalCharge > 0
+          ? modelPricing.additionalCharge
+          : Number(booking.additional_charges ?? 0);
       const totalAmount =
-        Number(data.stitchingPrice) +
-        Number(booking.collection_charge ?? 0) +
-        Number(booking.additional_charges ?? 0);
+        Number(data.stitchingPrice) * qty + collectionCharge + additionalCharges;
+
+      const existingSnapshot = isJsonRecord(booking.pricing_snapshot) ? booking.pricing_snapshot : {};
+      const nextSnapshot = {
+        ...existingSnapshot,
+        source: modelPricing.basePrice != null ? "model_pricing" : "expert_manual",
+        model_base_stitching_price: modelPricing.basePrice,
+        stitching_price: Number(data.stitchingPrice),
+        additional_charges: additionalCharges,
+        collection_charge: collectionCharge,
+        quantity: qty,
+        pricing_verified: true,
+        pricing_verified_by: context.userId,
+        pricing_verified_at: new Date().toISOString(),
+      };
 
       const { error } = await supabaseAdmin
         .from("stitching_bookings")
@@ -1823,7 +1848,9 @@ export const completeExpertMeasurement = createServerFn({ method: "POST" })
           model_version: finalModelVersion,
           measurement_id: finalMeasurementId,
           stitching_price: data.stitchingPrice,
+          additional_charges: additionalCharges,
           total_amount: totalAmount,
+          pricing_snapshot: nextSnapshot as never,
           status: "measurement_completed",
         } as never)
         .eq("id", data.bookingId);
@@ -1839,8 +1866,9 @@ export const completeExpertMeasurement = createServerFn({ method: "POST" })
         changed_by_staff_id: context.userId,
         note:
           data.note ??
-          `Measurement completed (${data.mode}): ${finalModelId} (v${finalModelVersion}), ₹${data.stitchingPrice}`,
+          `Measurement completed (${data.mode}): ${finalModelId} (v${finalModelVersion}), ₹${data.stitchingPrice} × ${qty} (pricing verified)`,
       });
+
 
       return { ok: true, measurementId: finalMeasurementId };
     },
