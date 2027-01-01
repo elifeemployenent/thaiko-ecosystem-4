@@ -103,6 +103,9 @@ export function SmartCuttingStep({
   const versionOptions = Array.from(
     new Set([modelVersion, ...(availableVersions ?? [])]),
   ).sort((a, b) => b - a);
+  const [editing, setEditing] = useState<{ piece: PatternPiece; isNew: boolean } | null>(null);
+  const [deleting, setDeleting] = useState<PatternPiece | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
 
   function openNew() {
     setErrors([]);
