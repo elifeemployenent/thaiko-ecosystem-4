@@ -721,7 +721,8 @@ export const listCustomerStitchingOptions = createServerFn({ method: "GET" }).ha
       (p) => !p.effective_to || p.effective_to > nowIso,
     );
 
-    const models: StitchingModelOption[] = (modelsRes.data ?? []).map((m) => {
+     const models: StitchingModelOption[] = (modelsRes.data ?? []).map((m) => {
+      const savedPricing = readModelPricing(m.data);
       const modelPrice = activePricing.find(
         (p) => p.pricing_type === "model" && p.model_id === m.id && p.base_stitching_price != null,
       );
@@ -738,10 +739,21 @@ export const listCustomerStitchingOptions = createServerFn({ method: "GET" }).ha
         name: m.name,
         category: m.category,
         publishedVersion: m.published_version,
-        basePrice: chosen?.base_stitching_price != null ? Number(chosen.base_stitching_price) : null,
-        additionalCharge: chosen ? Number(chosen.additional_charge ?? 0) : 0,
+        basePrice:
+          savedPricing.basePrice != null
+            ? savedPricing.basePrice
+            : chosen?.base_stitching_price != null
+              ? Number(chosen.base_stitching_price)
+              : null,
+        additionalCharge:
+          savedPricing.basePrice != null
+            ? savedPricing.additionalCharge
+            : chosen
+              ? Number(chosen.additional_charge ?? 0)
+              : 0,
       };
     });
+
 
     const measurements: StitchingMeasurementOption[] = (measurementsRes.data ?? []).map((r) => ({
       id: r.id,
