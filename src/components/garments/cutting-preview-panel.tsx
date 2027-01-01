@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import {
   calculateMaterialLayout,
   type FabricLayoutSheet,
-  type FabricMode,
+  type FabricMode, 
 } from "@/lib/cutting/layout-engine";
 import { generateLayoutSvg } from "@/lib/cutting/layout-svg-generator";
 import {
