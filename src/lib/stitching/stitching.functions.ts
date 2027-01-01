@@ -684,12 +684,13 @@ export const listCustomerStitchingOptions = createServerFn({ method: "GET" }).ha
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const [modelsRes, measurementsRes, pricingRes] = await Promise.all([
-      supabaseAdmin
+            supabaseAdmin
         .from("garment_models")
-        .select("id, code, name, category, published_version")
+        .select("id, code, name, category, published_version, data")
         .eq("status", "published")
         .gt("published_version", 0)
         .order("name", { ascending: true }),
+
       supabaseAdmin
         .from("customer_measurements")
         .select("id, model_id, model_version, unit, measured_at, approved_at")
