@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, History, Pencil, Plus, Trash2 } from "lucide-react";
+
 import { useState } from "react";
 import { CuttingPreviewPanel } from "@/components/garments/cutting-preview-panel";
 import { DraftingRulesEditor } from "@/components/garments/drafting-rules-editor";
