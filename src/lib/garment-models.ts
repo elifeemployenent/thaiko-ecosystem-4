@@ -400,6 +400,10 @@ export function blankDesignParts(): DesignPart[] {
 export function blankModel(
   existingCodes: readonly string[],
   now: string,
+      production: blankProduction(),
+    pricing: blankPricing(),
+    status: "draft",
+
   newId: () => string,
 ): GarmentModel {
   return {
