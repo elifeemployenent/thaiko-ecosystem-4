@@ -87,24 +87,31 @@ export function ModelWizard({
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnReason, setReturnReason] = useState("");
    const [dirty, setDirty] = useState(false);
+   const currentVersion = model.publishedVersion ?? 0;
   const [patternPieces, setPatternPieces] = useState<PatternPiece[]>([]);
-const [cuttingSettings, setCuttingSettings] = useState<CuttingSettings>(() =>
-  defaultCuttingSettings(initial.id),
-);
-    const [draftingRules, setDraftingRules] = useState<DraftingRule[]>([]);
+  const [cuttingSettings, setCuttingSettings] = useState<CuttingSettings>(() =>
+    defaultCuttingSettings(initial.id),
+  );
+  const [draftingRules, setDraftingRules] = useState<DraftingRule[]>([]);
+  const [availableCuttingVersions, setAvailableCuttingVersions] = useState<number[]>([]);
+  const [selectedCuttingVersion, setSelectedCuttingVersion] = useState<number>(
+    initial.publishedVersion ?? 0,
+  );
+  const [loadingCuttingVersion, setLoadingCuttingVersion] = useState(false);
+  const [copyingCuttingVersion, setCopyingCuttingVersion] = useState(false);
 
-const cuttingReadOnly = !canApprove && model.status === "published";
+  const cuttingReadOnly = !canApprove && model.status === "published";
 
   useEffect(() => {
     if (isNew) return;
     let active = true;
-   // Around line 100 (inside useEffect)
-const version = initial.publishedVersion ?? 0;
-void Promise.all([
-  loadSmartCutting(initial.id, version),
-  loadDraftingRules(initial.id, version),
-])
-.then(([cutRes, rulesRes]) => {
+    const version = initial.publishedVersion ?? 0;
+    setSelectedCuttingVersion(version);
+    void Promise.all([
+      loadSmartCutting(initial.id, version),
+      loadDraftingRules(initial.id, version),
+      listSmartCuttingVersions(initial.id),
+    ]).then(([cutRes, rulesRes, versionsRes]) => {
       if (!active) return;
       if (!cutRes.error) {
         setPatternPieces(cutRes.pieces);
@@ -113,12 +120,60 @@ void Promise.all([
       if (!rulesRes.error) {
         setDraftingRules(rulesRes.rules);
       }
+      if (!versionsRes.error) {
+        setAvailableCuttingVersions(versionsRes.versions);
+      }
     });
     return () => {
       active = false;
     };
   }, [initial.id, initial.publishedVersion, isNew]);
 
+  async function handleSelectCuttingVersion(version: number) {
+    setSelectedCuttingVersion(version);
+    setLoadingCuttingVersion(true);
+    try {
+      const [cutRes, rulesRes] = await Promise.all([
+        loadSmartCutting(model.id, version),
+        loadDraftingRules(model.id, version),
+      ]);
+      if (cutRes.error || rulesRes.error) {
+        toast.error(cutRes.error ?? rulesRes.error ?? "Failed to load version");
+        return;
+      }
+      setPatternPieces(cutRes.pieces);
+      setCuttingSettings(cutRes.settings);
+      setDraftingRules(rulesRes.rules);
+    } finally {
+      setLoadingCuttingVersion(false);
+    }
+  }
+
+  async function handleCopyCuttingVersion(fromVersion: number) {
+    setCopyingCuttingVersion(true);
+    try {
+      const res = await copySmartCuttingVersion(model.id, fromVersion, currentVersion);
+      if (!res.ok) {
+        toast.error(res.error ?? "Failed to copy Smart Cutting version");
+        return;
+      }
+      setPatternPieces(res.pieces);
+      setCuttingSettings(res.settings);
+      setDraftingRules(res.rules);
+      setSelectedCuttingVersion(currentVersion);
+      setAvailableCuttingVersions((prev) =>
+        Array.from(new Set([currentVersion, fromVersion, ...prev])).sort((a, b) => b - a),
+      );
+      toast.success(
+        bi(
+          `v${fromVersion}-ൽ നിന്ന് v${currentVersion}-ലേക്ക് പകർത്തി`,
+          `Copied Smart Cutting from v${fromVersion} to v${currentVersion}`,
+        ),
+      );
+    } finally {
+      setCopyingCuttingVersion(false);
+    }
+  }
 
   const updateModel = (next: GarmentModel) => {
     setDirty(true);
