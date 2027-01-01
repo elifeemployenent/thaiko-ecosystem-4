@@ -261,7 +261,7 @@ export function SmartCuttingStep({
                     {" · "}Seam {piece.seamAllowance} / Hem {piece.hemAllowance} {piece.allowanceUnit}
                   </p>
                 </div>
-                {!readOnly ? (
+               {!effectiveReadOnly ? (
                   <div className="flex shrink-0 flex-wrap gap-1.5">
                     <Button
                       type="button"
@@ -316,7 +316,7 @@ export function SmartCuttingStep({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={bi("ഫിറ്റ് തരം", "Fit Type")} htmlFor="cut-fit">
             <Select
-              disabled={readOnly}
+              disabled={effectiveReadOnly}
               value={settings.fitType}
               onValueChange={(value) => onSettingsChange({ ...settings, fitType: value as FitType })}
             >
@@ -336,7 +336,7 @@ export function SmartCuttingStep({
           <Field label={bi("തുണി തരം", "Fabric Type")} htmlFor="cut-fabric">
             <Input
               id="cut-fabric"
-              disabled={readOnly}
+              disabled={effectiveReadOnly}
               className="h-11"
               value={settings.fabricType}
               onChange={(event) => onSettingsChange({ ...settings, fabricType: event.target.value })}
@@ -345,7 +345,7 @@ export function SmartCuttingStep({
 
           <Field label={bi("തുണിയുടെ വലിവ്", "Fabric Stretch")} htmlFor="cut-stretch">
             <Select
-              disabled={readOnly}
+             disabled={effectiveReadOnly}
               value={settings.fabricStretch}
               onValueChange={(value) =>
                 onSettingsChange({ ...settings, fabricStretch: value as FabricStretch })
@@ -366,7 +366,7 @@ export function SmartCuttingStep({
 
           <Field label={bi("യൂണിറ്റ്", "Unit")} htmlFor="cut-unit">
             <Select
-              disabled={readOnly}
+              disabled={effectiveReadOnly}
               value={settings.easeUnit}
               onValueChange={(value) =>
                 onSettingsChange({ ...settings, easeUnit: value as AllowanceUnit })
@@ -385,7 +385,7 @@ export function SmartCuttingStep({
           <Field label={bi("സീം അലവൻസ്", "Default Seam Allowance")} htmlFor="cut-seam">
             <Input
               id="cut-seam"
-              disabled={readOnly}
+             disabled={effectiveReadOnly}
               type="number"
               min={0}
               step="0.25"
@@ -403,7 +403,7 @@ export function SmartCuttingStep({
           <Field label={bi("ഹെം അലവൻസ്", "Default Hem Allowance")} htmlFor="cut-hem">
             <Input
               id="cut-hem"
-              disabled={readOnly}
+             disabled={effectiveReadOnly}
               type="number"
               min={0}
               step="0.25"
@@ -423,7 +423,7 @@ export function SmartCuttingStep({
           <Field label={bi("മാറ് ഈസ്", "Bust Ease")} htmlFor="ease-bust">
             <Input
               id="ease-bust"
-              disabled={readOnly}
+              disabled={effectiveReadOnly}
               type="number"
               step="0.25"
               className="h-11"
@@ -434,7 +434,7 @@ export function SmartCuttingStep({
           <Field label={bi("അര ഈസ്", "Waist Ease")} htmlFor="ease-waist">
             <Input
               id="ease-waist"
-              disabled={readOnly}
+             disabled={effectiveReadOnly}
               type="number"
               step="0.25"
               className="h-11"
@@ -445,7 +445,7 @@ export function SmartCuttingStep({
           <Field label={bi("ഇടുപ്പ് ഈസ്", "Hip Ease")} htmlFor="ease-hip">
             <Input
               id="ease-hip"
-              disabled={readOnly}
+              disabled={effectiveReadOnly}
               type="number"
               step="0.25"
               className="h-11"
@@ -456,7 +456,7 @@ export function SmartCuttingStep({
           <Field label={bi("കൈ ഈസ്", "Sleeve Ease")} htmlFor="ease-sleeve">
             <Input
               id="ease-sleeve"
-              disabled={readOnly}
+              disabled={effectiveReadOnly}
               type="number"
               step="0.25"
               className="h-11"
@@ -471,7 +471,7 @@ export function SmartCuttingStep({
             <Label htmlFor="cut-lining">{bi("ലൈനിംഗ് ആവശ്യമുണ്ട്", "Lining Required")}</Label>
             <Switch
               id="cut-lining"
-              disabled={readOnly}
+              disabled={effectiveReadOnly}
               checked={settings.liningConfig.required}
               onCheckedChange={(required) =>
                 onSettingsChange({
@@ -486,7 +486,7 @@ export function SmartCuttingStep({
               <Field label={bi("ലൈനിംഗ് തരം", "Lining Type")} htmlFor="cut-lining-type">
                 <Input
                   id="cut-lining-type"
-                  disabled={readOnly}
+                  disabled={effectiveReadOnly}
                   className="h-11"
                   value={settings.liningConfig.type}
                   onChange={(event) =>
@@ -503,7 +503,7 @@ export function SmartCuttingStep({
                 </Label>
                 <Switch
                   id="cut-lining-full"
-                  disabled={readOnly}
+                  disabled={effectiveReadOnly}
                   checked={settings.liningConfig.fullLength}
                   onCheckedChange={(fullLength) =>
                     onSettingsChange({
